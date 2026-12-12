@@ -34,17 +34,23 @@ jobs:
 
   qa:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('package.json') != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # hashFiles() is valid in a step condition, not in a job condition.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: hashFiles('package.json') != ''
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci --ignore-scripts
-      - run: make lint
-      - run: make typecheck
-      - run: make test-cov
-      - run: npm audit --audit-level=high
+      - if: hashFiles('package.json') != ''
+        run: npm ci --ignore-scripts
+      - if: hashFiles('package.json') != ''
+        run: make lint
+      - if: hashFiles('package.json') != ''
+        run: make typecheck
+      - if: hashFiles('package.json') != ''
+        run: make test-cov
+      - if: hashFiles('package.json') != ''
+        run: npm audit --audit-level=high
