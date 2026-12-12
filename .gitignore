@@ -1,0 +1,24 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+serve.json
+
+# Node
+node_modules/
+dist/
+coverage/
+*.log
+
+# Editors and OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Private governance wiring and leak guard (ADR-0011)
+.governance.mk
+.forbidden-strings

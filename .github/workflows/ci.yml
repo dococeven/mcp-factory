@@ -1,0 +1,50 @@
+name: CI
+
+# Lint, type-check, test and scan only. This repository has no publish or release workflow (ADR-0006).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repo-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Actions are pinned by commit SHA
+        run: |
+          BAD=$(grep -rnE '^\s*-?\s*uses:\s' .github/workflows | grep -vE 'uses:\s+\./' | grep -vE '@[0-9a-f]{40}(\s|$)' || true)
+          if [ -n "$BAD" ]; then echo "$BAD"; echo "::error::third-party actions must be pinned by full commit SHA"; exit 1; fi
+      - name: No forbidden workflow permissions
+        run: |
+          if grep -rnE '(packages|id-token):\s*write' .github/workflows; then echo "::error::publish permissions are forbidden (ADR-0006)"; exit 1; fi
+      - name: No version ranges in package.json
+        if: ${{ hashFiles('package.json') != '' }}
+        run: |
+          if grep -nE '"[^"]+":\s*"(\^|~|\*|latest|>=|<)' package.json; then echo "::error::dependencies must be pinned to exact versions (ADR-0006)"; exit 1; fi
+      - name: ADR index is complete
+        run: |
+          for f in documentation/adr/[0-9]*.md; do grep -q "$(basename "$f")" documentation/adr/index.md || { echo "::error::$f missing from index.md"; exit 1; }; done
+
+  qa:
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('package.json') != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: make lint
+      - run: make typecheck
+      - run: make test-cov
+      - run: npm audit --audit-level=high

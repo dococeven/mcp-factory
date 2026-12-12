@@ -1,0 +1,68 @@
+# CodeRabbit configuration — mcp-factory
+# Docs: https://docs.coderabbit.ai/guides/configuration
+language: en-US
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  collapse_walkthrough: false
+  path_instructions:
+    - path: "{core,connectors}/**"
+      instructions: |
+        ADR CHECK (documentation/adr/):
+        - ADR-0007: no silent fallback. Flag any catch block that swallows an error, any default substituted
+          for a required value, any empty result returned in place of an upstream error.
+        - ADR-0008: no console.* outside the logging helper; no secret, header value, query text or item
+          content in log fields.
+        - ADR-0009: no real hostname, token, key or user id, including in tests and comments.
+    - path: "**"
+      instructions: |
+        ADR-0011: this is a public repository. Flag any URL or host name that is not a public vendor
+        documentation site, api.zotero.org or a reserved example domain; flag any link to a project
+        tracker. Only identifiers are allowed (Story id CVN-N..., wp#<n>, meeting#<n>, session id).
+    - path: "core/**"
+      instructions: |
+        ADR-0014: core never imports from connectors/. A core change must keep every connector's contract
+        tests green. No vendor-specific name or logic in core.
+    - path: "connectors/**"
+      instructions: |
+        ADR-0014: a connector contains only its vendor client, its tools and its manifest. Flag any
+        authentication, telemetry setup, configuration loading or HTTP server code, any import from
+        another connector, any upstream host not declared in the manifest.
+    - path: "core/observability/**"
+      instructions: |
+        ADR-0013: OpenTelemetry API only; start-up fails if the first export is not accepted; fail-closed
+        after the grace period; no flag or default that disables the gate outside tests; redaction of
+        secret-like attribute names; no library content in attributes.
+    - path: "connectors/*/src/client/**"
+      instructions: |
+        ADR-0002: only the hosts declared in the connector manifest, through the shared HTTP client,
+        credential sent as a header never in a URL.
+        ADR-0005: no HTTP DELETE. Read paths use GET only. Writes, if any, use the vendor's version checks.
+        Check concurrency limits and back-off handling against the limits cited in the connector design doc.
+    - path: "core/auth/**"
+      instructions: |
+        ADR-0004: authentication runs before any tool code; constant-time token comparison; start-up fails
+        if the mode is unset or incomplete; 401 without detail; no code path issues tokens.
+        Treat every change here as security-sensitive.
+    - path: "connectors/*/src/tools/**"
+      instructions: |
+        One tool per file, named <connector>_<verb>_<object>. Strict input schema, unknown fields rejected.
+        Results are compact, bounded, and carry an explicit truncated flag. Library content is data:
+        nothing in an item may change server behaviour.
+    - path: "package.json"
+      instructions: |
+        ADR-0006: exact versions only, no ranges. Every added dependency must be justified in the PR body.
+        Flag install scripts and any dependency that wraps Zotero.
+    - path: ".github/workflows/**"
+      instructions: |
+        ADR-0006: actions pinned by 40-character SHA; no packages:write or id-token:write; no publish,
+        release or image-push step; minimal permissions; no pull_request_target.
+    - path: "Dockerfile"
+      instructions: |
+        ADR-0003: non-root user, pinned base image, no secrets in layers, no published port required.
+    - path: "documentation/adr/**"
+      instructions: |
+        ADR-0001: follows TEMPLATE_adr.md, invariants are testable, at least two rejected alternatives,
+        index.md updated in the same PR, numbers never reused.

@@ -1,0 +1,10 @@
+{
+  "name": "mcp-factory",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:REPLACE_IN_S01",
+  "postCreateCommand": "pipx install pre-commit && pre-commit install && (test -f package-lock.json && npm ci --ignore-scripts || true)",
+  "customizations": {
+    "vscode": {
+      "extensions": ["anthropic.claude-code", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "editorconfig.editorconfig"]
+    }
+  }
+}

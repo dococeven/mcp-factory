@@ -1,0 +1,22 @@
+# Architecture Decision Records — Index
+
+One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next number (current max: 0014 → next 0015), add a row here in the same PR.
+
+Never renumber an existing ADR: code, tests and review instructions cite them by number. A decision that changes is recorded as a new ADR that supersedes the old one.
+
+| # | Title | Status | File |
+|---|---|---|---|
+| 0001 | ADRs are per-file, numbered, and written in English | active | [`0001-adrs-per-file-in-english.md`](0001-adrs-per-file-in-english.md) |
+| 0002 | Connectors are remote MCP servers over the vendor's official API only | active | [`0002-remote-servers-official-vendor-api-only.md`](0002-remote-servers-official-vendor-api-only.md) |
+| 0003 | Self-hosted containers behind an outbound tunnel | active | [`0003-self-hosted-behind-outbound-tunnel.md`](0003-self-hosted-behind-outbound-tunnel.md) |
+| 0004 | Authentication is mandatory and pluggable | active | [`0004-mandatory-pluggable-authentication.md`](0004-mandatory-pluggable-authentication.md) |
+| 0005 | Every connector is read-only first and never deletes | active | [`0005-read-only-first-never-delete.md`](0005-read-only-first-never-delete.md) |
+| 0006 | Minimal pinned dependencies and no release automation | active | [`0006-minimal-pinned-dependencies.md`](0006-minimal-pinned-dependencies.md) |
+| 0007 | No silent fallback | active | [`0007-no-silent-fallback.md`](0007-no-silent-fallback.md) |
+| 0008 | Structured logging without secrets or library content | active | [`0008-structured-logging.md`](0008-structured-logging.md) |
+| 0009 | Public repository hygiene | active | [`0009-public-repository-hygiene.md`](0009-public-repository-hygiene.md) |
+| 0010 | Story-driven development process with gated reviews | active | [`0010-story-driven-process.md`](0010-story-driven-process.md) |
+| 0011 | OpenProject is the orchestrator; this repository holds identifiers only | active | [`0011-openproject-orchestrator-identifiers-only.md`](0011-openproject-orchestrator-identifiers-only.md) |
+| 0012 | The expert committee is the default review channel; sessions stay private | active | [`0012-expert-committee-reviews.md`](0012-expert-committee-reviews.md) |
+| 0013 | The full observability chain is mandatory: no run without it | active | [`0013-observability-chain-fail-closed.md`](0013-observability-chain-fail-closed.md) |
+| 0014 | A factory: one shared core, one package and one container per connector | active | [`0014-factory-core-and-connectors.md`](0014-factory-core-and-connectors.md) |

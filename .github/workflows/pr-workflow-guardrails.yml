@@ -1,0 +1,117 @@
+name: PR workflow guardrails
+
+# Enforces ADR-0010, ADR-0011, ADR-0012. Uses no secret and never contacts the tracker.
+# G1 title format · G2 Story id · G3 plan dossier with PASSED verdict · G4 dependency justification ·
+# G5 committee session for sensitive paths · G6 no tracker link in the PR.
+# Kill switch: repository variable GUARDRAILS_KILL_SWITCH=1. Waiver: label `guardrails-waiver` + a
+# `## Waiver` section in the PR body explaining why.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    if: ${{ vars.GUARDRAILS_KILL_SWITCH != '1' }}
+    env:
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+      PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Checkout (full history for diff)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: G1 — PR title format (conventional commit)
+        id: g1
+        continue-on-error: true
+        run: |
+          if ! printf '%s' "$PR_TITLE" | grep -qE '^(fix|feat|docs|refactor|test|chore|perf|ci|build|style)(\([^)]+\))?: .+'; then
+            echo "::error::G1 — title must be a conventional commit, e.g. feat(CVN-N001-EA-S02): add zotero_search_items"
+            exit 1
+          fi
+
+      - name: G2 — Story id
+        id: g2
+        continue-on-error: true
+        run: |
+          if printf '%s' "$PR_LABELS" | grep -qE '(^|,)(docs|chore|trivial)(,|$)'; then exit 0; fi
+          if ! printf '%s\n%s' "$PR_TITLE" "$PR_BODY" | grep -qE 'CVN-N[0-9]+(-E[A-Z]+)?-S[0-9]+'; then
+            echo "::error::G2 — reference the Story id (CVN-N<nnn>-E<x>-S<nn>), or label the PR docs/chore/trivial"
+            exit 1
+          fi
+
+      - name: G3 — Plan dossier for code PRs
+        id: g3
+        continue-on-error: true
+        run: |
+          CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          TOUCHES_CODE=$(printf '%s\n' "$CHANGED" | grep -E '^(core/|connectors/|templates/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || true)
+          [ -z "$TOUCHES_CODE" ] && exit 0
+          IN_DIFF=$(printf '%s\n' "$CHANGED" | grep -E '^documentation/reviews/.*-plan\.md$' || true)
+          IN_BODY=$(printf '%s' "$PR_BODY" | grep -oE 'documentation/reviews/[A-Za-z0-9._-]+-plan\.md' | head -1 || true)
+          for d in $IN_DIFF; do grep -qE '^\*\*Verdict\*\*: `?PASSED' "$d" && exit 0; done
+          if [ -n "$IN_BODY" ] && [ -f "$IN_BODY" ] && grep -qE '^\*\*Verdict\*\*: `?PASSED' "$IN_BODY"; then exit 0; fi
+          echo "::error::G3 — code or infrastructure change without a plan dossier carrying a PASSED verdict (in the diff or referenced in the body)"
+          exit 1
+
+      - name: G4 — Dependency change is justified (ADR-0006)
+        id: g4
+        continue-on-error: true
+        run: |
+          CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          printf '%s\n' "$CHANGED" | grep -qE '^(package\.json|package-lock\.json|Dockerfile)$' || exit 0
+          SECTION=$(printf '%s' "$PR_BODY" | awk '/^## Dependencies/{f=1;next} /^## /{f=0} f' | grep -vE '^\s*(<!--.*-->)?\s*$' | grep -viE '^\s*none\s*$' || true)
+          if [ -z "$SECTION" ]; then
+            echo "::error::G4 — package.json, lockfile or Dockerfile changed: fill the '## Dependencies' section of the PR body"
+            exit 1
+          fi
+
+      - name: G5 — Committee session for sensitive paths (ADR-0012)
+        id: g5
+        continue-on-error: true
+        run: |
+          CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          printf '%s\n' "$CHANGED" | grep -qE '^(core/(auth|config|observability|server|http)/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || exit 0
+          if ! printf '%s' "$PR_BODY" | grep -qiE 'Committee session.*[0-9a-f]{8}'; then
+            echo "::error::G5 — security-sensitive paths changed: add 'Committee session: <8 hex id>' (pr_review) to the PR body"
+            exit 1
+          fi
+
+      - name: G6 — No tracker link in the PR (ADR-0011)
+        id: g6
+        continue-on-error: true
+        run: |
+          if printf '%s\n%s' "$PR_TITLE" "$PR_BODY" | grep -qiE 'https?://[^ )]*(/work_packages/|/projects/[^ )]*/(roadmap|meetings|work_packages)|/api/v3/)'; then
+            echo "::error::G6 — the PR links to the tracker. Edit the PR: identifiers only (Story id, wp#<n>, meeting#<n>)"
+            exit 1
+          fi
+
+      - name: Aggregate
+        env:
+          G1: ${{ steps.g1.outcome }}
+          G2: ${{ steps.g2.outcome }}
+          G3: ${{ steps.g3.outcome }}
+          G4: ${{ steps.g4.outcome }}
+          G5: ${{ steps.g5.outcome }}
+          G6: ${{ steps.g6.outcome }}
+        run: |
+          echo "G1=$G1 G2=$G2 G3=$G3 G4=$G4 G5=$G5 G6=$G6"
+          FAILED=0
+          if [ "$G6" = "failure" ]; then echo "::error::G6 cannot be waived"; exit 1; fi
+          for o in "$G1" "$G2" "$G3" "$G4" "$G5"; do [ "$o" = "failure" ] && FAILED=1; done
+          [ "$FAILED" = "0" ] && exit 0
+          if printf '%s' "$PR_LABELS" | grep -qE '(^|,)guardrails-waiver(,|$)' && printf '%s' "$PR_BODY" | grep -qE '^## Waiver'; then
+            echo "::warning::guardrails waived by label + '## Waiver' section"
+            exit 0
+          fi
+          exit 1

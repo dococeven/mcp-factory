@@ -1,0 +1,214 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this project is
+
+**mcp-factory** produces small, self-hosted **remote MCP servers** ("connectors") that let Claude use the owner's applications through each vendor's official API. One shared core, one package and one container per connector (ADR-0014). Each connector is delivered by an Epic; **Zotero is the first**. Factory design: `documentation/design/factory.md`. Connector designs: `documentation/connectors/<name>/design.md`.
+
+**This repository is public.** Never commit a secret, a real hostname, a tailnet name, an account identifier, an API key or a token (ADR-0009).
+
+## Node environment
+
+- Node.js version pinned in `.nvmrc`; use it for ALL commands (`node`, `npm`, `npx`).
+- Install with `npm ci` only. Never `npm install <pkg>` without an approved plan (ADR-0006).
+- TypeScript strict mode, ES modules. Imports are relative or via the path aliases declared in `tsconfig.json`; no deep imports into `node_modules` internals.
+
+## Common commands
+
+All routine actions go through the Makefile so that local runs and CI use the same flags.
+
+```bash
+make install        # npm ci
+make format         # Prettier (write)
+make lint           # ESLint + Prettier check (CI-exact flags)
+make typecheck      # tsc --noEmit
+make test-unit      # fast unit tests, mocked upstreams, no network
+make test-cov       # unit tests with coverage
+make qa             # format + lint + typecheck + test-unit
+make security       # npm audit + secret scan
+make run-local CONNECTOR=zotero   # one connector against its fake upstream
+make image CONNECTOR=zotero       # build that connector's container image
+make obs-up         # local observability chain (collector, Loki, Grafana)
+make obs-check      # fails unless the chain answers end to end
+
+# Governance (owner's machine; see documentation/process/GOVERNANCE_TOOLING.md)
+make op-create-story CVN_ID=... PARENT=... TITLE="..."
+make op-transition WP=... TO="In progress" VERDICT="..." EVIDENCE="..."
+make committee TYPE=plan_review ARTIFACT=<dossier> QUESTION="..." ISSUE="#n"
+make committee-meeting SESSION=<path printed after <governance>/> WP=...
+```
+
+The npm scripts behind these targets are created in milestone 1. Keep this section current.
+
+### Test tiers
+
+| Tier | Marker (file suffix) | Budget |
+|---|---|---|
+| **fast** (PR-blocking) | `*.unit.test.ts`, `*.contract.test.ts` | under 1 min |
+| **medium** (PR + nightly) | `*.integration.test.ts` (fake upstream server in-process) | under 5 min |
+| **operator-driven** | `post-deploy smoke` in the runbook | n/a |
+
+No test may call a real vendor API or need a real credential.
+
+## Architecture
+
+```
+Claude (Anthropic servers) ──HTTPS 443──▶ outbound tunnel ──HTTP──▶ mcp-<connector> ──HTTPS──▶ vendor API
+                                                                      │
+                                                                      └─OTLP─▶ collector ─▶ Loki ─▶ Grafana
+```
+
+```text
+core/                        everything that is not vendor-specific; never imports from connectors/
+├── auth/                    pluggable authentication: token and oauth (resource server) modes
+├── config/                  environment loading and validation, fail-fast
+├── observability/           OpenTelemetry setup, logEvent, export health, fail-closed gate (ADR-0013)
+├── http/                    upstream fetch: allowed hosts, request queue, back-off, error mapping
+├── server/                  HTTP entry point, MCP endpoint at /mcp, loads exactly one connector
+└── testing/                 fake upstream server, contract tests run against every connector
+connectors/
+└── <name>/                  one package per connector, delivered by an Epic
+    ├── connector.ts         manifest: name, tools, required configuration, upstream hosts
+    ├── src/client/          vendor client on top of core/http. No MCP types here.
+    ├── src/tools/           one file per tool: input schema, client call, compact result
+    └── tests/
+templates/connector/         starting point for a new connector
+documentation/connectors/<name>/design.md
+```
+
+Rules: `core/` never imports from `connectors/`; a connector never imports from another connector and contains no authentication, telemetry, configuration-loading or server code. One process loads one connector and receives only its credentials. Tools are named `<connector>_<verb>_<object>` (for example `zotero_search_items`); one tool = one file = one test file. The observability service name is `mcp-<connector>`.
+
+### Adding a connector
+
+A new Epic. Copy `templates/connector/`, write `documentation/connectors/<name>/design.md` (vendor documentation cited and dated), register the connector, implement client and tools. No change to `core/` should be needed; if one is, it is its own Story with its own committee review.
+
+## Git
+
+- Never add `Co-Authored-By` or any co-author to commit messages.
+- Never push to `main`. Always a branch and a PR. Squash merge only.
+- Branches: `feat/<story-id>-<slug>`, `fix/<story-id>-<slug>`, `docs/<slug>`, `chore/<slug>`.
+- Commit and PR titles: conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`, `build:`), with the Story id in parentheses: `feat(CVN-N<nnn>-E<x>-S<nn>): add zotero_search_items`.
+
+## ADR (Architecture Decision Records)
+
+ADRs live in `documentation/adr/`, one file each, indexed in `documentation/adr/index.md`. That folder is the source of truth. Each ADR defines invariants that must NEVER be violated. New ADRs use `documentation/templates/TEMPLATE_adr.md` and are written in English (ADR-0001).
+
+**Before any PR**, read the index. The most structural ones:
+
+- **ADR-0002** — a connector talks only to its vendor's official API; no third-party client or MCP package.
+- **ADR-0004** — authentication is mandatory; the server refuses to start without an auth mode. No open mode.
+- **ADR-0005** — every connector is read-only first; write tools only on explicit request; deletion is never implemented.
+- **ADR-0006** — minimal, exact-pinned dependencies; no publishing or release automation; Actions pinned by commit SHA.
+- **ADR-0007** — no silent fallback: invalid config, unexpected API shape or missing permission fails loudly.
+- **ADR-0008** — structured logs `event=<name> key=value`; no `console.log` in `core/` or `connectors/`; secrets and library content never logged.
+- **ADR-0009** — public repository hygiene: no secret, hostname or personal identifier, anywhere, ever.
+- **ADR-0010** — the development process below is mandatory.
+- **ADR-0011** — OpenProject is the orchestrator; this repository holds identifiers only (Story id, `wp#<n>`): never its address, a link to it, or a credential.
+- **ADR-0012** — the expert committee reviews plans and sensitive PRs; only verdict, session id and blockers are written here.
+- **ADR-0014** — a factory: shared `core/`, one package and one container per connector; one Epic per connector.
+- **ADR-0013** — no run without the full observability chain (OpenTelemetry → collector → Loki → Grafana): start-up, runtime, deployment and skills all fail closed.
+
+When in doubt, read the ADR BEFORE implementing.
+
+## Development process (mandatory)
+
+Every change to the code follows this process. No exception. Never push directly to `main`.
+
+**OpenProject is the orchestrator of the project** (ADR-0011): every development activity starts by selecting a Story in the active version, and ends by closing that Story. Full workflow: `documentation/process/STORY_WORKFLOW.md`. Tooling and what may be written in this public repository: `documentation/process/GOVERNANCE_TOOLING.md`.
+
+### 0. Pick a Story in OpenProject
+
+The owner picks a Story in an open version whose dates cover the current period. Its `cvn_id` (`CVN-N<nnn>-E<x>-S<nn>`) and work package number (`wp#<n>`) are referenced in the branch, the GitHub issue and the PR. One Story `In progress` at a time. No Story selected = no code. Pulling from the `Backlog` version needs a written justification on the work package.
+
+### 1. Issue
+
+Open (or reuse) the GitHub issue for the Story, created with the Story by `make op-create-story` (skill `create-story`). The title starts with the `cvn_id`. No code without an issue.
+
+### 2. Plan
+
+Write a plan dossier from `documentation/templates/TEMPLATE_plan_dossier.md` under `documentation/reviews/YYYY-MM-DD-<cvn_id>-<slug>-plan.md`: files to create or change, approach, what was verified in external documentation (links, versions), ADR check, risks, success criteria. Use plan mode. The dossier is self-contained and public.
+
+### 3. Plan review by the expert committee (ADR-0012)
+
+Skill `committee-review` (`make committee TYPE=plan_review ...` then `make committee-meeting ...`). The verdict block of the dossier is filled with verdict, session id, meeting number, blockers and the owner's decision. `REJECTED` blocks implementation until the blockers are addressed or the owner writes a waiver. Then the Story moves `New → Specified`, and `Specified → In progress` when implementation starts (skill `story-advance`).
+
+### 4. Implementation
+
+On a dedicated branch (`feat/<cvn_id>-<slug>`, `fix/...`, `refactor/...`). Respect existing patterns. No over-engineering.
+
+### 5. Documentation
+
+Update what the change affects: `CLAUDE.md` if conventions change, the design doc, the runbook if operator steps change, `CHANGELOG.md`, the Grafana dashboard if events change, and a new ADR if a decision with invariants was taken.
+
+### 6. Unit tests
+
+New tests for new code; existing tests updated if behaviour changes. `make qa` MUST pass.
+
+### 7. Pull request
+
+Use the PR template. Title in conventional-commit form with the `cvn_id`. Base branch `main`.
+
+### 8. Code review: CodeRabbit, and the committee for sensitive code
+
+Wait for the automatic CodeRabbit review. Address ALL comments: Major/Minor fixed before merge; Trivial fixed or explicitly justified (skill `cr-round`). PRs touching `core/auth/`, `core/config/`, `core/observability/`, the Dockerfile, the compose file or `.github/workflows/` are also submitted to the committee in `pr_review`; the session id goes in the PR description before merge. Exempt: documentation, dashboards, configuration only.
+
+### 9. Merge
+
+Squash merge only, by the owner. The branch is deleted after merge. Claude never merges.
+
+### 10. CI
+
+Check that CI passes on `main`. If it fails, fix before deploying.
+
+### 11. Deployment
+
+Follow `documentation/runbooks/deploy-synology.md` exactly. The image is built from a tagged commit and carries its build SHA. No manual change on the NAS that is not in the runbook.
+
+### 12. System test
+
+Post-deploy smoke from the runbook: the `server_started` event with the deployed build SHA is visible in Grafana (ADR-0013); the public URL refuses unauthenticated requests; Claude lists the tools; each changed tool is called once and its `tool_completed` event is visible.
+
+### 13. Validation and closing the GitHub issue
+
+Close the issue with a validation comment that references the merged PR and the `cvn_id`.
+
+### 14. Closing the Story and the version in OpenProject
+
+Story `In testing → Tested → Closed` after final validation, each transition with verdict and evidence (PR number, commit SHA, session id, smoke result). If it was the last open Story of its version: the owner checks the version's gate, writes the closure note, closes the version and runs the retrospective before opening the next one.
+
+### Flow summary
+
+```text
+Pick Story (OpenProject, active version) → Issue → Plan → Committee plan review
+→ Implementation → Documentation → Unit tests → PR
+→ CodeRabbit + committee PR review → Corrections → Squash merge → CI → Deployment
+→ System test (observability evidence) → Close issue → Close Story in OpenProject
+→ (if last Story of the version) gate review + close version + retrospective
+```
+
+## Critical patterns
+
+### Verify before you code
+
+The MCP specification, the MCP TypeScript SDK and Claude's connector requirements change often. Before writing code against any of them, open the current official documentation (links in the factory and connector design docs), state the version you target, and pin it. Do not author from memory.
+
+### No shortcuts — use the official paths
+
+Never test against a real account with an ad hoc script. Never deploy or hot-fix on the NAS outside the runbook. Never bypass `make` with hand-typed lint or test flags. Shortcuts produce results that cannot be reproduced.
+
+### Secrets
+
+Read from the environment or a secret file, validated at start-up, never logged, never returned in a tool result or an error. Redact the vendor credential headers and bearer tokens in any debug output.
+
+### Nothing private in this repository
+
+OpenProject, the governance checkout, the collector and Grafana are private. Write identifiers only (`cvn_id`, `wp#<n>`, session id, `meeting#<n>`). Never write, paste or quote their addresses, including from tool output or error messages. Never read `.governance.mk`, `.forbidden-strings`, `.env`, or anything in the governance checkout. Run governance targets only inside the user-invoked skills.
+
+### No run without the observability chain
+
+Do not add a flag, default or test shortcut that lets the server start or serve without a working export (ADR-0013). The in-memory exporter is for tests only.
+
+### Open decisions belong to the owner
+
+Auth mode, tunnel, identity provider, how the NAS reaches the collector, and the open decisions of each connector design doc: propose, explain the trade-off in a few lines, and wait.

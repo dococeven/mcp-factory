@@ -1,0 +1,48 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+        exclude: '^(tsconfig.*\.json|\.devcontainer/.*\.json|\.vscode/.*\.json)$'
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: no-commit-to-branch
+        args: [--branch, main]
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ['--baseline', '.secrets.baseline']
+        exclude: '(\.example$|package-lock\.json$)'
+
+  # Local hooks use the project's own pinned tools (no extra hook dependencies).
+  # They are skipped until package.json exists (bootstrap Story).
+  - repo: local
+    hooks:
+      - id: lint
+        name: make lint (CI-exact flags)
+        entry: bash -c 'test -f package.json || exit 0; make lint'
+        language: system
+        files: '\.(ts|js|json|md|ya?ml)$'
+        pass_filenames: false
+      - id: typecheck
+        name: make typecheck
+        entry: bash -c 'test -f package.json || exit 0; make typecheck'
+        language: system
+        files: '\.ts$'
+        pass_filenames: false
+      - id: forbidden-strings
+        name: no private host name or identifier (list in git-ignored .forbidden-strings)
+        entry: scripts/check_forbidden_strings.sh
+        language: script
+      - id: forbidden-local-files
+        name: block .env and tunnel config
+        entry: bash -c 'echo "refusing to commit local configuration (ADR-0009)"; exit 1'
+        language: system
+        files: '(^|/)(\.env|serve\.json|\.governance\.mk|\.forbidden-strings)$'
