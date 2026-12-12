@@ -60,13 +60,14 @@ tests. Stop after each tool if anything in the Zotero documentation differs from
 spec.
 ```
 
-## Milestones 3 and 4 — container and NAS
+## Milestones 3 and 4 — container and cluster
 
 ```
 Implement milestone 3, then help me through milestone 4 step by step. Treat
-documentation/runbooks/deploy-synology.md as an unverified draft: check each setting against current
-Tailscale and Synology documentation, and correct the file as we learn. I will run the
-commands on the NAS myself and paste the output. Never ask me to paste a secret.
+documentation/runbooks/deploy-cluster.md as an unverified draft: check each setting against current
+Kubernetes and Helm documentation, and correct the file as we learn. I will run the
+commands on the cluster myself and paste the output. Never ask me to paste a secret, and
+never write the cluster's names or addresses in the repository.
 ```
 
 ## Before each commit

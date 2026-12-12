@@ -61,7 +61,13 @@ reviews:
         release or image-push step; minimal permissions; no pull_request_target.
     - path: "Dockerfile"
       instructions: |
-        ADR-0003: non-root user, pinned base image, no secrets in layers, no published port required.
+        ADR-0015: non-root user, pinned base image, no secrets in layers.
+    - path: "deploy/**"
+      instructions: |
+        ADR-0015: generic chart only. Flag any host name, registry address, namespace of another system,
+        secret value or default for a private value. Check automountServiceAccountToken false, non-root,
+        read-only root filesystem, capabilities dropped, seccomp RuntimeDefault, resource limits, and a
+        default-deny NetworkPolicy with only the three documented allowances. Health path not routed.
     - path: "documentation/adr/**"
       instructions: |
         ADR-0001: follows TEMPLATE_adr.md, invariants are testable, at least two rejected alternatives,
