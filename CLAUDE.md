@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-**mcp-factory** produces small, self-hosted **remote MCP servers** ("connectors") that let Claude use the owner's applications through each vendor's official API. One shared core, one package and one container per connector (ADR-0014). Each connector is delivered by an Epic; **Zotero is the first**. Factory design: `documentation/design/factory.md`. Connector designs: `documentation/connectors/<name>/design.md`.
+**mcp-factory** produces small, self-hosted **remote MCP servers** ("connectors") that let Claude use the owner's applications through each vendor's official API. One shared core, one package and one container per connector (ADR-0014). Each connector is delivered by an Epic; **Zotero is the first**. Connectors are deployed on the owner's Kubernetes cluster, in an isolated namespace (ADR-0015). Factory design: `documentation/design/factory.md`. Connector designs: `documentation/connectors/<name>/design.md`.
 
 **This repository is public.** Never commit a secret, a real hostname, a tailnet name, an account identifier, an API key or a token (ADR-0009).
 
@@ -54,7 +54,7 @@ No test may call a real vendor API or need a real credential.
 ## Architecture
 
 ```
-Claude (Anthropic servers) ──HTTPS 443──▶ outbound tunnel ──HTTP──▶ mcp-<connector> ──HTTPS──▶ vendor API
+Claude (Anthropic servers) ──HTTPS 443──▶ cluster ingress ──HTTP──▶ mcp-<connector> ──HTTPS──▶ vendor API
                                                                       │
                                                                       └─OTLP─▶ collector ─▶ Loki ─▶ Grafana
 ```
@@ -74,6 +74,7 @@ connectors/
     ├── src/tools/           one file per tool: input schema, client call, compact result
     └── tests/
 templates/connector/         starting point for a new connector
+deploy/chart/                generic Helm chart: no host name, no secret, no default for private values
 documentation/connectors/<name>/design.md
 ```
 
@@ -106,6 +107,7 @@ ADRs live in `documentation/adr/`, one file each, indexed in `documentation/adr/
 - **ADR-0010** — the development process below is mandatory.
 - **ADR-0011** — OpenProject is the orchestrator; this repository holds identifiers only (Story id, `wp#<n>`): never its address, a link to it, or a credential.
 - **ADR-0012** — the expert committee reviews plans and sensitive PRs; only verdict, session id and blockers are written here.
+- **ADR-0015** — connectors run on the owner's Kubernetes cluster in a dedicated, network-isolated namespace; generic chart here, values and image build on the private side. Supersedes ADR-0003.
 - **ADR-0014** — a factory: shared `core/`, one package and one container per connector; one Epic per connector.
 - **ADR-0013** — no run without the full observability chain (OpenTelemetry → collector → Loki → Grafana): start-up, runtime, deployment and skills all fail closed.
 
@@ -163,7 +165,7 @@ Check that CI passes on `main`. If it fails, fix before deploying.
 
 ### 11. Deployment
 
-Follow `documentation/runbooks/deploy-synology.md` exactly. The image is built from a tagged commit and carries its build SHA. No manual change on the NAS that is not in the runbook.
+Follow `documentation/runbooks/deploy-cluster.md` exactly. The image is built from a tagged commit and carries its build SHA. No manual change on the cluster that is not in the runbook.
 
 ### 12. System test
 
@@ -195,7 +197,7 @@ The MCP specification, the MCP TypeScript SDK and Claude's connector requirement
 
 ### No shortcuts — use the official paths
 
-Never test against a real account with an ad hoc script. Never deploy or hot-fix on the NAS outside the runbook. Never bypass `make` with hand-typed lint or test flags. Shortcuts produce results that cannot be reproduced.
+Never test against a real account with an ad hoc script. Never deploy or hot-fix on the cluster outside the runbook. Never bypass `make` with hand-typed lint or test flags. Shortcuts produce results that cannot be reproduced.
 
 ### Secrets
 
@@ -211,4 +213,4 @@ Do not add a flag, default or test shortcut that lets the server start or serve 
 
 ### Open decisions belong to the owner
 
-Auth mode, tunnel, identity provider, how the NAS reaches the collector, and the open decisions of each connector design doc: propose, explain the trade-off in a few lines, and wait.
+Auth mode, identity provider, image registry and build location, and the open decisions of each connector design doc: propose, explain the trade-off in a few lines, and wait.

@@ -12,9 +12,9 @@ Produce remote MCP servers for the owner's applications, each small enough to au
 | Configuration | typed loading from environment or secret files, fail-fast | 0007 |
 | Observability | OpenTelemetry events, start-up and runtime gates, redaction | 0008, 0013 |
 | Upstream calls | allowed hosts from the manifest, queue, back-off, error mapping, no `DELETE` | 0002, 0005 |
-| MCP endpoint | Streamable HTTP at `/mcp`, tool registration from the manifest | 0003 |
+| MCP endpoint | Streamable HTTP at `/mcp`, tool registration from the manifest | 0014 |
 | Tests | fake upstream server; contract tests every connector must pass | 0014 |
-| Delivery | one Dockerfile parameterised by connector, hardened container, runbook | 0003, 0006 |
+| Delivery | one Dockerfile parameterised by connector, generic Helm chart, isolated namespace, runbook | 0015, 0006 |
 
 ## What a connector provides
 
@@ -36,8 +36,9 @@ The core is extracted while building the first connector, not designed in the ab
 ## Open decisions (owner)
 
 - Authentication mode available on the owner's Claude account (request header or OAuth) and, for OAuth, the identity provider.
-- Tunnel, and whether connectors share one tunnel container with one public path each.
-- How the NAS reaches the collector.
+- Image registry, and whether the image is built on the owner's machine or by his private pipeline.
+- Public host name scheme: one host per connector or one host with one path per connector.
+- Whether the cluster's network plugin enforces NetworkPolicy and supports host-name egress filtering (to verify in the feasibility Story).
 - TypeScript workspace tooling (decided in the bootstrap Story, with exact versions).
 
 ## References

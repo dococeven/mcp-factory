@@ -4,7 +4,7 @@ To be created in OpenProject by the owner, who assigns the Need, Epic and Story 
 
 ## Goal
 
-Deliver the first connector, and with it the factory: Claude reads the owner's Zotero library through a server built from `core/` and `connectors/zotero/`, running on the NAS, authenticated and observed.
+Deliver the first connector, and with it the factory: Claude reads the owner's Zotero library through a server built from `core/` and `connectors/zotero/`, running on the owner's cluster in an isolated namespace, authenticated and observed.
 
 ## Exit gate
 
@@ -15,7 +15,7 @@ From Claude, each lot 1 tool of `documentation/connectors/zotero/design.md` retu
 1. Repository bootstrap: workspace, toolchain, npm scripts behind the Makefile targets, CI green on an empty project.
 2. GitHub settings, CodeRabbit, local governance wiring, `make obs-check` passing.
 3. Core, part 1: configuration, observability with its gates, authentication, MCP endpoint, loading a dummy connector with one `ping` tool; contract tests.
-4. Feasibility on the NAS with the dummy connector: container, tunnel, connector added in Claude, observability evidence, runbook validated.
+4. Feasibility on the cluster with the dummy connector: isolated namespace, chart, ingress, connector added in Claude, observability evidence, runbook validated.
 5. Core, part 2: upstream HTTP client (allowed hosts, queue, back-off, error mapping) and fake upstream server.
 6. Zotero client and `zotero_status`.
 7. Zotero read tools, one Story per tool or small group, as listed in the design doc.

@@ -1,6 +1,6 @@
 # ADR-0003 — Self-hosted containers behind an outbound tunnel
 
-**Status**: `active`
+**Status**: `superseded` by ADR-0015 (2026-12-13). Kept as the description of the fallback target.
 **Date**: 2026-12-12
 **Introduced by**: initial project setup
 

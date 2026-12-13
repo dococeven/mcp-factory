@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Deployment target changed from the home NAS to the owner's Kubernetes cluster, in a dedicated network-isolated namespace (ADR-0015, supersedes ADR-0003). New draft runbook `deploy-cluster.md`; the NAS runbook is kept as `fallback-synology.md`. Not yet verified: NetworkPolicy enforcement on the cluster, ingress behaviour with Streamable HTTP, registry and image build location.
 - Project reframed as **mcp-factory** (ADR-0014): shared `core/`, one package and one container per connector; Zotero is the first Epic. ADR-0002, 0003 and 0005 generalised to all connectors; Zotero design moved to `documentation/connectors/zotero/design.md`; factory design added.
 - Initial specification, security notes, draft Synology deployment and Claude Code prompts.
 - Verified on 12 December 2026: Zotero Web API search, paging, formats, endpoints, full-text and rate-limit behaviour; Claude custom connector authentication options; Tailscale Funnel requirements; Container Manager's DSM requirement.
