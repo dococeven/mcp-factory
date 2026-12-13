@@ -241,7 +241,7 @@ The same scenario passes with the keyboard only and on a 390 px-wide screen. Eac
 3. **Ordering:** separate `docs-site/package.json`, or wait for the bootstrap Story's root `package.json`?
 4. **ADR-0013 scope:** accept that the fail-closed gate does not apply to a static docs server?
 5. Run trials T1–T5 now?
-6. **Site scope, to decide before T2**: which of `documentation/templates/` and `documentation/reviews/` are served? An excluded folder must not be generated at all, because a page left out of the navigation is still reachable by URL and may be in the search index.
+6. ~~Site scope~~ **Decided 2026-12-13 by the owner: `documentation/templates/` and `documentation/reviews/` are excluded.** They are not generated at all (not merely hidden from the navigation) and are absent from the search index; they remain readable on GitHub.
 
 ## 10. Trial results
 
