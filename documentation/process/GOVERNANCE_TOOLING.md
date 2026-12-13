@@ -42,7 +42,7 @@ All targets fail with a clear message if `.governance.mk` is missing.
 
 | Target | Does | Required variables |
 |---|---|---|
-| `make op-create-story` | Creates the Story (tracker + GitHub issue in this repository) | `CVN_ID`, `PARENT`, `TITLE`, optional `BODY_FILE` |
+| `make op-create-story` | Creates the Story (tracker + GitHub issue in this repository). **Known defect**: see [Interim procedure](#interim-procedure-creating-a-story) | `CVN_ID`, `PARENT`, `TITLE`, optional `BODY_FILE` |
 | `make op-transition` | Moves one Story to a state, with verdict and evidence | `WP`, `TO`, `VERDICT`, `EVIDENCE`, optional `CVN_ID` |
 | `make op-transition-dry` | Same, prints the plan, writes nothing | same |
 | `make committee` | Runs a committee session on a dossier | `ARTIFACT`, `QUESTION`, `TYPE` (`plan_review` or `pr_review`), `ISSUE` |
@@ -50,6 +50,15 @@ All targets fail with a clear message if `.governance.mk` is missing.
 | `make obs-check` | Emits a probe event over OTLP and reads it back from Loki; non-zero exit stops any skill (ADR-0013) | none |
 
 Output of these targets is filtered by `scripts/gov.sh`: the governance checkout path is shown as `<governance>`, and any line containing a string listed in `.forbidden-strings` is masked before it reaches the terminal, so that it cannot be copied by the coding agent into a commit, a pull request or an issue.
+
+## Interim procedure: creating a Story
+
+`make op-create-story` is defective: the governance script it calls does not pass the tracker project and this repository to the tracker import. Until the governance repository fixes it (see the last section), the owner creates a Story in two steps instead:
+
+1. In this repository: `gh issue create` with the title `[Story] <Story id> — <title>` and a body that contains no address and no link to the tracker (ADR-0011).
+2. In the governance checkout, from the owner's own shell with the governance `.env` loaded, never from the coding agent's shell (ADR-0011, invariant 4): run `openproject_import_gh.py --gh-repo <owner>/<repository> --project mcp-factory`. The import covers every issue of the repository and skips the ones already linked, so running it again is safe.
+
+Then check that the work package exists, is in the right version and links to the issue, before any work starts. Remove this section once the fix has landed.
 
 ## Rules for the coding agent
 
@@ -84,5 +93,6 @@ Tracked as Stories in the governance repository, not here.
 - Tracker project and Kubernetes namespace passed as parameters (already the case).
 - Committee project context selectable per project, with an mcp-factory context, and a security expert on the panel.
 - `create_story.py` accepting this repository through `--gh-repo` (already the case).
+- `create_story.py` passing the tracker project and the repository on to the tracker import, and `openproject_import_gh.py` loading the governance `.env` by itself. Until then, `make op-create-story` is replaced by the [interim procedure](#interim-procedure-creating-a-story).
 - `obs_check.py`: end-to-end probe of the observability chain for a given service name, exit code non-zero on any break. Until it exists, `make obs-check` fails and the skills stop: this is the intended behaviour of ADR-0013 and the first thing to deliver.
 - An OTLP entry point reachable from the deployment machine, with authentication, and the collector rule that promotes `event` and the service name to Loki labels.

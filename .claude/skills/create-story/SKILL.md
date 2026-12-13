@@ -12,6 +12,7 @@ Create one Story with the id the owner gives, so that work starts from a tracked
 ## Gotchas it encodes
 - The Story id and its parent Epic are assigned by the owner; never invent or increment them.
 - This repository is public: the issue body contains no address, no link to the tracker, nothing private.
+- `make op-create-story` is known to be defective (see the interim procedure in `documentation/process/GOVERNANCE_TOOLING.md`). Until the owner says it is fixed, stop before the dry run and hand the owner that procedure instead of running the target.
 
 ## Steps
 0. `make obs-check`. If it fails, STOP and report (ADR-0013).
