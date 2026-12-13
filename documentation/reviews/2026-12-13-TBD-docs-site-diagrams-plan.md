@@ -1,10 +1,10 @@
 # Plan — `<story id: to be created>` — Documentation server on the cluster with architecture diagrams
 
-**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13 · **Revision**: 3
+**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13 · **Revision**: 3.1
 
 > Draft written before the Story exists. The owner creates the Story (`make op-create-story`) and renames this file to `2026-12-13-<cvn_id>-docs-site-diagrams-plan.md` before the committee review.
 >
-> **Revision history.** R1: local site, Zensical + Structurizr → Mermaid. R2: owner review: SVG and VitePress variants, blocking drift check, offline test, scope and migration cost. R3: owner's new requirements: the documentation is **served from the owner's Kubernetes cluster** (ADR-0015, pending merge), and the diagrams must be **best in class**; the search for alternatives is widened beyond the four R2 candidates.
+> **Revision history.** R1: local site, Zensical + Structurizr → Mermaid. R2: owner review: SVG and VitePress variants, blocking drift check, offline test, scope and migration cost. R3: owner's new requirements: the documentation is **served from the owner's Kubernetes cluster** (ADR-0015, pending merge), and the diagrams must be **best in class**; the search for alternatives is widened beyond the four R2 candidates. R3.1: TeX direct (TikZ → SVG via dvisvgm) added to the comparison.
 
 ## 1. Goal and scope
 
@@ -52,6 +52,7 @@ Checked on 2026-12-13. Versions from the npm registry and PyPI JSON APIs unless 
 | **D2** | `@terrastruct/d2` 0.3.0 (npm wrapper), MPL-2.0, Go binary | The TALA layout engine became open source (MPL-2.0) and is bundled from D2 0.9.0 ([announcement, 2026-09-07](https://d2lang.com/blog/tala-is-open-source/)). Produces very polished static SVG. One file per diagram: no shared model across views. |
 | **IcePanel** | SaaS | Cloud product; no self-hosted edition on the pricing page, only a single-tenant hosted environment on the Enterprise plan ([pricing](https://icepanel.io/pricing)). Exports PNG, PDF, JSON, HTML; no diagrams-as-code. |
 | **Mermaid** | | Rendered in the browser; C4 support is per-diagram and experimental; no shared model. |
+| **TeX direct (TikZ → SVG)** | dvisvgm 3.6 (CTAN, 2026), TeX Live | Owner's question in R3. TikZ drawn by hand, compiled with the `standalone` class, converted to SVG by dvisvgm, which embeds the TeX fonts or turns glyphs into paths for viewers without SVG fonts ([CTAN](https://ctan.org/ctan-ann/pkg/dvisvgm)). Best typographic quality of all options; fully offline; output is plain SVG usable by any generator. No C4 library in TeX Live was verified; layout is manual (coordinates or `positioning`), one file per figure. Build needs a TeX Live image (several GB for the full scheme; a pinned minimal scheme plus TikZ and dvisvgm would be smaller, to verify). |
 | **Kroki** | `yuzutech/kroki` | Rendering server; its MkDocs plugin pins `mkdocs<=1.6.1` and defaults to the public `kroki.io`. |
 
 ### 2.3 Cluster (from the ADR-0015 branch, not yet merged)
@@ -72,16 +73,18 @@ Checked on 2026-12-13. Versions from the npm registry and PyPI JSON APIs unless 
 
 Criteria used to rank the diagram tools: (1) one model, many views, no duplicated elements; (2) interactive in the site: zoom, click an element to open its detail view, follow a relationship; (3) automatic layout of professional quality, overridable; (4) diagrams as code, reviewable in a PR, validated in CI; (5) self-hosted, no third-party service, renders offline; (6) open licence, active project.
 
-| | LikeC4 | Structurizr (free commands) | D2 + TALA | IcePanel |
-|---|---|---|---|---|
-| 1 Shared model | Yes | Yes (reference C4) | No | Yes |
-| 2 Interactive in the site | Yes (React / Web Components) | Only in Structurizr's own UI; static exports in a site | No (static SVG) | In its SaaS |
-| 3 Layout | Good, auto + manual | Good in its UI; Mermaid export loses quality | Best static layout | Good, manual |
-| 4 Code, CI | DSL, `validate` | DSL, `validate` | DSL | No |
-| 5 Self-hosted, offline | Yes (to verify) | Yes | Yes | **No** |
-| 6 Licence, activity | MIT, monthly releases | Free commands; server paid | MPL-2.0 | Commercial |
+| | LikeC4 | Structurizr (free commands) | D2 + TALA | TeX (TikZ → SVG) | IcePanel |
+|---|---|---|---|---|---|
+| 1 Shared model | Yes | Yes (reference C4) | No | No (shared styles only, via a `.sty`) | Yes |
+| 2 Interactive in the site | Yes (React / Web Components) | Only in Structurizr's own UI; static exports in a site | No (static SVG) | No (static SVG; links possible with `hyperref`, to verify) | In its SaaS |
+| 3 Layout | Good, auto + manual | Good in its UI; Mermaid export loses quality | Best automatic static layout | Manual; best typography | Good, manual |
+| 4 Code, CI | DSL, `validate` | DSL, `validate` | DSL | TeX source; compile errors fail CI | No |
+| 5 Self-hosted, offline | Yes (to verify) | Yes | Yes | Yes | **No** |
+| 6 Licence, activity | MIT, monthly releases | Free commands; server paid | MPL-2.0 | LPPL/GPL, very stable | Commercial |
 
-**LikeC4 is the only tool that meets all six criteria.** Structurizr stays the reference for strict C4 semantics, but its interactive experience is in its own server, which is licensed per month. D2 is the best for hand-crafted static figures and remains usable for one-off diagrams. IcePanel fails the self-hosting requirement.
+**LikeC4 is the only tool that meets all six criteria.** Structurizr stays the reference for strict C4 semantics, but its interactive experience is in its own server, which is licensed per month. D2 is the best automatic layout for static figures. **TeX/TikZ gives the finest typographic result and is the most durable format**, but every view is drawn by hand with manual coordinates: the same element appears in several files, nothing checks that two views agree, and a model change means editing each figure. It suits a few curated figures (for example a paper-quality overview), not the living architecture model. IcePanel fails the self-hosting requirement.
+
+**TeX alongside LikeC4.** Both can coexist: LikeC4 for the model and its interactive views, TikZ → SVG for a small number of hand-crafted figures embedded as images. That adds a TeX Live build stage and an `svg-check` drift job like R2's `diagrams-check`; proposed only if the owner wants such figures in the first delivery (§9).
 
 ### 3.2 Candidates
 
@@ -93,7 +96,7 @@ Criteria used to rank the diagram tools: (1) one model, many views, no duplicate
 | Maturity | Astro 7 stable; Starlight 0.x | Zensical 0.x | Zensical 0.x | Mature (3.x) |
 | Fit with `documentation/` | Needs frontmatter `title` or a loader; to test (T2) | Reads plain Markdown | Reads plain Markdown | MDX strictness; to test |
 
-Rejected with reason: MkDocs + Material and Backstage TechDocs (MkDocs end of life; TechDocs also needs a Backstage instance); VitePress (stable line 16 months old, 2.0 alpha); Structurizr server (licence cost for one owner, and a second application to operate); IcePanel (SaaS); Kroki at build time (public default, MkDocs pin); D2 as the main tool (no shared model).
+Rejected with reason: MkDocs + Material and Backstage TechDocs (MkDocs end of life; TechDocs also needs a Backstage instance); VitePress (stable line 16 months old, 2.0 alpha); Structurizr server (licence cost for one owner, and a second application to operate); IcePanel (SaaS); TeX/TikZ as the main tool (no shared model, manual layout of every view; kept as an optional complement, §3.1); Kroki at build time (public default, MkDocs pin); D2 as the main tool (no shared model).
 
 ### 3.3 Recommendation (conditional)
 
@@ -202,6 +205,7 @@ Development only for the build; the served image holds static files and a web se
 6. **Ordering:** wait for the bootstrap Story's `package.json`, or give the site its own `docs-site/package.json` and lockfile?
 7. Run trials T1–T4 before the committee review?
 8. Should `documentation/templates/` and `documentation/reviews/` appear in the site?
+9. **TeX:** add hand-drawn TikZ → SVG figures beside the LikeC4 views in the first delivery, or later if needed?
 
 ---
 
