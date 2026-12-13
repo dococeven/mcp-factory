@@ -39,21 +39,22 @@ Applies ADR-0015. **Draft, not validated**: every step is to be checked and corr
 
 - Remove exposure: delete the ingress route.
 - Stop: scale the Deployment to zero.
-- Suspected credential leak: revoke the vendor credential first, then delete the Secret.
+- Suspected credential leak: revoke the vendor credential first, then delete the Secret. To restore the connector afterwards, follow the next section, including its vendor-credential step.
 
-## Rotate the connector auth token
+## Restore after containment, and rotate the connector auth token
 
-Use after a suspected leak of the token Claude sends (once the containment steps above are done) or on a planned rotation. In `oauth` mode tokens come from the identity provider: revoke them there instead.
+Use after a suspected leak of the token Claude sends or of the vendor credential (once the containment steps above are done), or on a planned rotation of the token. In `oauth` mode tokens come from the identity provider: revoke them there instead.
 
 1. Generate a new random token of at least 32 characters (ADR-0004) into a file, and create or replace the connector's auth Secret from that file as in step 3.
-2. Bring the connector back with the new token:
-   - **After containment** (Deployment scaled to zero, ingress route deleted): run `helm upgrade --install` again with the same private values file. This restores the replica count and the ingress route, and the new pods read the new Secret. Do not expose the connector before the new Secret exists.
+2. **If containment revoked the vendor credential**: create a replacement in the vendor's account, read-only as in step 9 (ADR-0005), into a file, and create the vendor Secret again from that file as in step 3. Delete the file. Without this step the restored connector starts with a revoked or missing credential and its tool calls fail.
+3. Bring the connector back with the new token:
+   - **After containment** (Deployment scaled to zero, ingress route deleted): run `helm upgrade --install` again with the same private values file. This restores the replica count and the ingress route, and the new pods read the new Secrets. Do not expose the connector before the new Secrets of steps 1 and 2 exist.
    - **Planned rotation** (connector running): restart the Deployment, because pods read the token at start-up and keep the old value until restarted.
-3. Wait until the rollout is complete: the rollout status reports success and no pod of the previous ReplicaSet remains. Until then an old pod can still accept the old token, so do not run the checks below earlier.
-4. Find the new `server_started` event in Grafana with the deployed build SHA (step 6).
-5. Check from outside that `/mcp` returns 401 with the old token.
-6. In Claude, remove the custom connector and add it again with the new token; list the tools and call one, and find its `tool_completed` event in Grafana.
-7. Delete the token file. Record the time of the rotation and the results of steps 3 to 6 as evidence; never the token.
+4. Wait until the rollout is complete: the rollout status reports success and no pod of the previous ReplicaSet remains. Until then an old pod can still accept the old token, so do not run the checks below earlier.
+5. Find the new `server_started` event in Grafana with the deployed build SHA (step 6); after step 2, it must report the vendor credential as read-only (ADR-0005, invariant 4).
+6. Check from outside that `/mcp` returns 401 with the old token.
+7. In Claude, remove the custom connector and add it again with the new token; list the tools and call one, and find its `tool_completed` event in Grafana.
+8. Delete the token file. Record the time of the rotation and the results of steps 4 to 7 as evidence; never the token or the vendor credential.
 
 ## Evidence to record for the Story transition
 
