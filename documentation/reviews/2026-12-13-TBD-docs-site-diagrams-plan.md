@@ -245,17 +245,25 @@ The same scenario passes with the keyboard only and on a 390 px-wide screen. Eac
 
 ## 10. Trial results
 
-Not run yet. To be filled before the committee session.
+Run on 2026-12-13 in a cloud container (Node 22.23.5, Docker 29.9.3, Chromium via Playwright), on a copy of `documentation/` from `main`, outside the repository. Status: **T1 and T2 done; T3 and T4 in progress; T5 not started.**
 
 | # | Integration | Result | Versions | Evidence |
 |---|---|---|---|---|
-| T1 | model (LikeC4 / Structurizr) | | | |
-| T2 | Starlight over `documentation/` | | | |
-| T3 | I1 / I2 / I3 reading scenario | | | |
-| T4 | external requests counted | | | |
-| T5 | image by digest | | | |
+| T1 | LikeC4 model | **Pass.** Three views (context, containers, dynamic "A tool call"); `likec4 validate` valid; the relationship Claude → Ingress carries `navigateTo toolCall`, exposed to assistive technology as "Opens view toolCall"; every edge has an accessible label with its technology. | `likec4` 1.61.1 | `validate` output; edge `aria-label`s |
+| T1 | Structurizr model | **Pass.** Same three views in DSL; `validate` exit 0; `export -format static` runs in the **plain image with `--network none`** (no Playwright needed), 2.4 MB output; no absolute external URL in the generated files. One DSL error found on the way: one-line `element { ... }` style blocks are rejected. | `structurizr/structurizr:2026.09.19@sha256:721136283c2f9cf1ba69037bc9de136c579d66fdcb2d771cb60546ec68def1a5` | export log |
+| T2 | Starlight over the decided scope | **Pass with three adaptations, no page rewritten.** 24 source files retained (scope: `templates/` and `reviews/` excluded) → 24 routes + 404; nothing generated from the excluded folders; Pagefind indexed 25 HTML files (24 pages + 404). | `astro` 7.5.1, `@astrojs/starlight` 0.43.3, `starlight-links-validator` 0.27.2, `@astrojs/markdown-remark` 7.4.0 | build log, route list |
+| T2 | adaptation 1: titles | Existing pages have no frontmatter `title`, which Starlight requires. A 25-line custom content loader takes the title from the first H1, in place. A remark plugin removes the duplicated H1; Astro 7's default Markdown processor no longer runs remark plugins, so `@astrojs/markdown-remark` must be added. | | |
+| T2 | adaptation 2: links | The 14 links in `adr/index.md` use the GitHub form `0001-....md`. **With the validator's defaults they pass silently and are broken in the site** (`href="0001-....md"` → 404), because relative links are not checked unless `errorOnRelativeLinks: true`. A remark plugin rewrites `.md` links to site routes; with strict validation all links then pass, and a deliberately broken page link and a broken anchor both fail the build (exit 1). | | negative test |
+| T2 | adaptation 3: location | The link validator resolves pages relative to `src/content/docs`; loading `documentation/` from another path made valid links fail. A symlink `src/content/docs → documentation/` fixes it without moving files. | | |
+| T2 | other inventory | No home page (`/` is 404): one new `documentation/index.md` needed. File names in upper case (`process/STORY_WORKFLOW.md`) become lower-case routes. 47 path mentions in backticks are text, not links, unchanged. | | |
+| T3 | I1 Starlight + LikeC4 embedded | **In progress.** The three views render in the MDX page. Clicking a diagram opens LikeC4's overlay browser (navigate to view, relationship browser, element details), but **the page URL does not change while navigating in the overlay**: no shareable link to the view reached, to be confirmed. | `@astrojs/react` 7.1.10, `react` 19.3.1 | screenshots |
+| T3 | I2 LikeC4 static viewer | In progress. Gallery of the three views at `/architecture-viewer/`; project name shows "default" (configurable). | | |
+| T3 | I3 Structurizr static | In progress. Views addressed by URL hash (`#SystemContext`); the intro dialog still appears (property placement to fix). | | |
+| T4 | external requests | **Partial, finding:** with interception at context level and service workers blocked, **I1 makes 1 external request**: the IBM Plex Sans font from `cdn.jsdelivr.net` (`fontsource/.../ibm-plex-sans:vf@latest/...`), an **unpinned** third-party font loaded by the LikeC4 React component. I2 landing page, I3 landing page and a regular docs page: 0. Crawl of every page and search still to run. | | request log |
+| T5 | image by digest | Not started. | | |
+| — | reader without context | Not started (owner to designate a reader). | | |
 
-**Engine decision after trials**: <I1 / I2 / I3, with reasons>
+**Engine decision after trials**: pending T3–T5.
 
 ---
 
