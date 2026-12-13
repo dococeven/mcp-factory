@@ -2,6 +2,7 @@
 # The npm scripts are created by the bootstrap Story.
 
 .PHONY: install format lint typecheck test-unit test-integration test-cov qa security run-local image hooks \
+        pre-commit-available \
         op-create-story op-transition op-transition-dry committee committee-meeting obs-up obs-check
 
 # Private governance tooling (ADR-0011, ADR-0012). .governance.mk is git-ignored and defines
@@ -34,7 +35,7 @@ test-cov:
 
 qa: format lint typecheck test-unit
 
-security:
+security: pre-commit-available
 	npm audit --audit-level=high
 	pre-commit run detect-secrets --all-files
 
@@ -44,8 +45,16 @@ run-local:
 image:
 	docker build --build-arg CONNECTOR="$${CONNECTOR:?CONNECTOR required}" -t "mcp-$$CONNECTOR:local" .
 
-hooks:
+hooks: pre-commit-available
 	pre-commit install
+
+# pre-commit is a tool of the developer's machine, not an npm dependency (ADR-0006). Fail with the
+# reason and the way out instead of make's bare "No such file or directory".
+pre-commit-available:
+	@command -v pre-commit >/dev/null 2>&1 || { \
+		echo "event=make_refused reason=pre_commit_not_installed" >&2; \
+		echo "Install pre-commit (https://pre-commit.com/#install), for example 'brew install pre-commit' or 'pipx install pre-commit', then rerun this target." >&2; \
+		exit 1; }
 
 # --- Governance (owner's machine only; variables are passed on the command line and read from the
 # --- environment by the recipe, so quotes in QUESTION / VERDICT / EVIDENCE are safe)
