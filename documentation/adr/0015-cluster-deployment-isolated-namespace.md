@@ -13,6 +13,8 @@ ADR-0003 placed connectors on a home NAS behind an outbound tunnel, to keep vend
 
 The cluster also runs the owner's other systems. A connector is an internet-facing service: placing it next to them is acceptable only if it is isolated from them.
 
+ADR-0006 rejected publishing an image to a registry, because a registry is a release pipeline to protect, and kept the build on the deployment machine. A cluster does not build images on its nodes, so this ADR amends that rejected alternative for the cluster target: the owner builds the image from a tagged commit and pushes it to a private registry, outside this repository. The invariants of ADR-0006 are unchanged: no workflow of this repository builds, publishes or pushes an image, and nothing in it names the registry.
+
 ## Decision
 
 Each connector is deployed on the owner's Kubernetes cluster as its own Deployment, in a namespace dedicated to mcp-factory and isolated from every other workload. The cluster's ingress and certificate management provide the public HTTPS address; the collector is reached inside the cluster. This repository contains a generic Helm chart with no host name and no secret; deployment values live in the owner's private repository. Images are built from a tagged commit outside this repository and pulled by digest. The NAS remains a fallback target.
@@ -20,7 +22,7 @@ Each connector is deployed on the owner's Kubernetes cluster as its own Deployme
 ## Invariants
 
 - **Invariant 1**: Connectors run in a namespace used by nothing else. No connector is deployed in a namespace shared with another system.
-- **Invariant 2**: A default-deny NetworkPolicy applies to the namespace. Ingress is allowed only from the ingress controller to the connector port. Egress is allowed only to cluster DNS, to the collector's OTLP port, and to the internet on TCP 443; egress to any other namespace, to the node network and to the cluster API is denied.
+- **Invariant 2**: A default-deny NetworkPolicy applies to the namespace. Ingress is allowed only from the ingress controller to the connector port. Egress is allowed only to cluster DNS, to the collector's OTLP port, and to TCP 443 on addresses outside the cluster; egress to any other namespace, to the node network and to the cluster API is denied, on every port including TCP 443. The TCP 443 allowance is an address-range rule whose exceptions cover at least the pod, service and node address ranges and the cluster API endpoint; if the network plugin does not apply address-range rules to traffic bound for the cluster API, a plugin-specific policy denies it. The isolation test of the runbook proves each denial, inbound and outbound, before a connector is deployed.
 - **Invariant 3**: Restriction to the vendor's hosts is enforced in the application by the shared HTTP client (ADR-0002), because a standard NetworkPolicy cannot filter by host name. A cluster-level host filter may be added; it does not replace the application check.
 - **Invariant 4**: Pods run with `automountServiceAccountToken: false`, as non-root, with a read-only root filesystem, all capabilities dropped, the runtime default seccomp profile, no host mounts, and CPU and memory requests and limits.
 - **Invariant 5**: Credentials are Kubernetes Secrets created by the owner outside this repository and mounted as files. No secret value, host name, namespace name of another system, registry address or cluster name appears in this repository (ADR-0009, ADR-0011).
@@ -39,7 +41,7 @@ Each connector is deployed on the owner's Kubernetes cluster as its own Deployme
 ## Consequences
 
 - **Positive**: Public HTTPS, certificates, observability and deployment tooling already exist; three open questions disappear (tunnel choice, tunnel on the NAS, NAS-to-collector path); ADR-0013 is satisfied by an in-cluster hop.
-- **Negative**: Vendor credentials are stored at the cluster's hosting provider, not at home. An internet-facing service now runs on the same cluster as the owner's other systems, so the isolation invariants are load-bearing and must be tested. An image registry is needed.
+- **Negative**: Vendor credentials are stored at the cluster's hosting provider, not at home. An internet-facing service now runs on the same cluster as the owner's other systems, so the isolation invariants are load-bearing and must be tested. An image registry is needed: a private registry fed by the owner is now part of the supply chain that ADR-0006 tried to avoid, and must be access-controlled and pulled from by digest only.
 - **Neutral**: Deployment values and the build move to the owner's private side; this repository stays free of secrets and of CI that deploys.
 
 ## Rollback
