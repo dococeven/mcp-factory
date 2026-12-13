@@ -55,7 +55,7 @@ jobs:
         continue-on-error: true
         run: |
           CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
-          TOUCHES_CODE=$(printf '%s\n' "$CHANGED" | grep -E '^(core/|connectors/|templates/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || true)
+          TOUCHES_CODE=$(printf '%s\n' "$CHANGED" | grep -E '^(core/|connectors/|templates/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || true)
           [ -z "$TOUCHES_CODE" ] && exit 0
           IN_DIFF=$(printf '%s\n' "$CHANGED" | grep -E '^documentation/reviews/.*-plan\.md$' || true)
           IN_BODY=$(printf '%s' "$PR_BODY" | grep -oE 'documentation/reviews/[A-Za-z0-9._-]+-plan\.md' | head -1 || true)
@@ -81,7 +81,7 @@ jobs:
         continue-on-error: true
         run: |
           CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
-          printf '%s\n' "$CHANGED" | grep -qE '^(core/(auth|config|observability|server|http)/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || exit 0
+          printf '%s\n' "$CHANGED" | grep -qE '^(core/(auth|config|observability|server|http)/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || exit 0
           if ! printf '%s' "$PR_BODY" | grep -qiE 'Committee session.*[0-9a-f]{8}'; then
             echo "::error::G5 — security-sensitive paths changed: add 'Committee session: <8 hex id>' (pr_review) to the PR body"
             exit 1
