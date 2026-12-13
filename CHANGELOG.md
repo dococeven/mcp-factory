@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `make op-create-story` documented as defective; interim two-step Story creation (`gh issue create`, then the governance import run by the owner) in `GOVERNANCE_TOOLING.md`, and the `create-story` skill stops instead of running the target.
 - Project reframed as **mcp-factory** (ADR-0014): shared `core/`, one package and one container per connector; Zotero is the first Epic. ADR-0002, 0003 and 0005 generalised to all connectors; Zotero design moved to `documentation/connectors/zotero/design.md`; factory design added.
 - Initial specification, security notes, draft Synology deployment and Claude Code prompts.
 - Verified on 12 December 2026: Zotero Web API search, paging, formats, endpoints, full-text and rate-limit behaviour; Claude custom connector authentication options; Tailscale Funnel requirements; Container Manager's DSM requirement.
