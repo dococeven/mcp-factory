@@ -55,13 +55,19 @@ jobs:
         continue-on-error: true
         run: |
           CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
-          TOUCHES_CODE=$(printf '%s\n' "$CHANGED" | grep -E '^(core/|connectors/|templates/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || true)
+          TOUCHES_CODE=$(printf '%s\n' "$CHANGED" | grep -E '^(core/|connectors/|templates/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || true)
           [ -z "$TOUCHES_CODE" ] && exit 0
           IN_DIFF=$(printf '%s\n' "$CHANGED" | grep -E '^documentation/reviews/.*-plan\.md$' || true)
           IN_BODY=$(printf '%s' "$PR_BODY" | grep -oE 'documentation/reviews/[A-Za-z0-9._-]+-plan\.md' | head -1 || true)
-          for d in $IN_DIFF; do grep -qE '^\*\*Verdict\*\*: `?PASSED' "$d" && exit 0; done
-          if [ -n "$IN_BODY" ] && [ -f "$IN_BODY" ] && grep -qE '^\*\*Verdict\*\*: `?PASSED' "$IN_BODY"; then exit 0; fi
-          echo "::error::G3 — code or infrastructure change without a plan dossier carrying a PASSED verdict (in the diff or referenced in the body)"
+          # Only a filled verdict line counts: `PASSED` (not the template's `PASSED | REJECTED`) and,
+          # on the same line, the 8-hex committee session id (ADR-0012, invariant 1).
+          verdict_ok() {
+            grep -E '^\*\*Verdict\*\*: (`PASSED`|PASSED)([[:space:]]|$)' "$1" 2>/dev/null \
+              | grep -qE '\*\*Committee session\*\*: `?[0-9a-f]{8}`?([[:space:]]|$)'
+          }
+          for d in $IN_DIFF; do verdict_ok "$d" && exit 0; done
+          if [ -n "$IN_BODY" ] && [ -f "$IN_BODY" ] && verdict_ok "$IN_BODY"; then exit 0; fi
+          echo "::error::G3 — code or infrastructure change without a plan dossier whose verdict line reads PASSED with a committee session id (in the diff or referenced in the body)"
           exit 1
 
       - name: G4 — Dependency change is justified (ADR-0006)
@@ -81,9 +87,11 @@ jobs:
         continue-on-error: true
         run: |
           CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
-          printf '%s\n' "$CHANGED" | grep -qE '^(core/(auth|config|observability|server|http)/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || exit 0
-          if ! printf '%s' "$PR_BODY" | grep -qiE 'Committee session.*[0-9a-f]{8}'; then
-            echo "::error::G5 — security-sensitive paths changed: add 'Committee session: <8 hex id>' (pr_review) to the PR body"
+          printf '%s\n' "$CHANGED" | grep -qE '^(core/(auth|config|observability|server|http)/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || exit 0
+          # Same id rule as G3: exactly 8 lower-case hex characters right after the label, which may be
+          # written plain (ADR-0012) or bold (PR template).
+          if ! printf '%s' "$PR_BODY" | grep -qE '(\*\*)?Committee session(\*\*)?: `?[0-9a-f]{8}`?([[:space:]]|$)'; then
+            echo "::error::G5 — security-sensitive paths changed: add 'Committee session: <8 lower-case hex id>' (pr_review) to the PR body"
             exit 1
           fi
 
