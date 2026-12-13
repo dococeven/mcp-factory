@@ -1,6 +1,6 @@
 # Plan — `<story id: to be created>` — Documentation server on the cluster with architecture diagrams
 
-**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13 · **Revision**: 4
+**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13 · **Revision**: 4.1
 
 > Draft written before the Story exists. The owner creates the Story (`make op-create-story`) and renames this file to `2026-12-13-<cvn_id>-docs-site-diagrams-plan.md` before the committee review.
 >
@@ -9,6 +9,7 @@
 > R2: owner review: SVG and VitePress variants, blocking drift check, offline test, scope and migration cost.
 > R3: site served from the owner's cluster (ADR-0015, pending merge); best-in-class diagrams; wider search. R3.1: TeX/TikZ → SVG added.
 > R4: owner review of R3.1. R3 wrongly stated that Structurizr's interactivity needs its paid server; the free `export -format static` produces an interactive viewer. Corrected, and Structurizr is back in the comparison. Three integrations are now tested on the same views with the same reading scenario; the reading scenario becomes an acceptance criterion; CI, cluster and delivery gaps closed; §10 added.
+> R4.1: owner review of R4 (verdict: run the trials, reserve deployment approval). The tested journey now goes to the dynamic view with a link copied from the interface; the delivered artefact's digest is verified per release, including OCI index vs platform manifest; the no-external-request check covers the whole generated site; the site scope is decided before T2.
 
 ## 1. Goal and scope
 
@@ -111,7 +112,7 @@ Throw-away spikes on a scratch branch, nothing merged. Each fills its row in §1
 | # | Trial | Pass condition |
 |---|---|---|
 | T1 | One model (LikeC4 `.c4`, and the same in Structurizr DSL) of the three views | Both models validate; each view meets the C4 checklist |
-| T2 | Starlight over `documentation/` in place, with `starlight-links-validator` | Inventory of pages, links, anchors, attachments needing a change; no page rewritten |
+| T2 | Starlight over the **decided scope** of `documentation/`, with `starlight-links-validator` | Inventory of pages, links, anchors, attachments needing a change; no page rewritten; the list of retained source files equals the list of generated routes and files; the search index contains only retained pages |
 | T3 | I1, I2, I3 built and served | §8 reading scenario passes, on desktop, 390 px wide, keyboard only; deep link survives reload; back button returns to the previous view or page |
 | T4 | Browser test on each built output with request interception | Number of external request attempts **counted and equal to 0** |
 | T5 | Static image | Runs non-root with read-only root filesystem; serves the site; started and probed by digest |
@@ -130,8 +131,15 @@ T1–T5 run in a cloud container. The cluster tests (§3.6) are the owner's, in 
 
 ### 3.7 Delivery and rollback
 
-- The runbook records **the commit the tag resolves to** (`git rev-parse <tag>^{commit}`) and **the image digest**, and after deployment checks that the running pod's image ID equals that digest.
-- The start-up and serving test (T5) runs on that same digest, not on a rebuilt image.
+For **each release**, the runbook:
+
+1. resolves the tag to a commit (`git rev-parse <tag>^{commit}`) and builds from that commit;
+2. pushes to the private registry and records the published digest, noting whether it names an **OCI index** or a single-platform manifest ([index and platform digests](https://docs.docker.com/dhi/explore/security-concepts/digests));
+3. **pulls the image by that digest** and runs the start-up and serving test on the pulled image, not on the local build;
+4. deploys with the Deployment's image set to `<repository>@<digest>` and checks that reference in the applied Deployment;
+5. checks the running pod: its reported image ID equals the published digest, or, if that digest is an index, equals the manifest digest the index lists for the pod's node platform.
+
+T5 before the committee only qualifies the container design; it does not stand for any release.
 - **Routine rollback**: redeploy the previous digest with its Helm values (the runbook keeps the last known-good pair). **Withdrawal**: delete the ingress route, then scale to zero.
 
 ### 3.8 Migration cost
@@ -160,12 +168,16 @@ If the generator changes, the model and the Markdown stay; the site project, loc
 
 1. Model validation (`likec4 validate`, or Structurizr `validate` for I3).
 2. One site build (strict links and anchors).
-3. Browser test on that build, served locally:
-   - click-through context → containers → dynamic view works;
-   - a deep link to the containers view opens it after a full reload;
-   - the back button returns to the previous view;
+3. Browser test on that build, served locally, following **the real reading journey of §8 to its end**:
+   - from the context view, open the containers view, then the dynamic view "a tool call" through the interface (relationship `navigateTo` in LikeC4; in Structurizr, double-click is a **hypothesis** to confirm, otherwise an explicit link evaluated with the same criteria);
+   - copy the link **from the interface** (share or copy-link control, or the address bar if the tool exposes the view in the URL), open it in a new page, and assert that the view shown is "a tool call";
+   - the back button returns to the previous view, then to the previous page;
+   - the same journey is run with the keyboard only and at 390 px wide;
    - a page referencing an unknown view id fails (at build for I1; by the test for I2 and I3);
-   - every request to a non-local host is intercepted **and counted**; the test fails if the count is not 0.
+   - network check at **browser-context level** (`context.route`), service workers blocked (`serviceWorkers: 'block'`): every request whose origin differs from the **exact origin of the served site** is counted, and the test fails if the count is not 0 ([Playwright network](https://playwright.dev/docs/network));
+   - the check covers **every generated page**, not only the architecture page: a crawl loads each HTML file of the build, and the interactive paths (diagram navigation, **search** with a query that returns results) are run in the browser;
+   - a static scan of every generated HTML, CSS and JS file lists absolute URLs to other origins (`src`, `href` of stylesheets and scripts, `@import`, `url()`, `@font-face`); any hit fails unless it is a plain hyperlink the reader must click;
+   - if access goes through an identity provider (§9), the redirect to its origin before authentication is expected and checked separately; after authentication, the count of other-origin requests must be 0.
 
 The CI job runs only `make docs-check`; there is no separate `docs-build` step that could pass without the test.
 
@@ -209,13 +221,15 @@ Covered by `make docs-check` (§3.10) for every change, by T5 for the image, and
 1. identifies the factory's boundary and its external dependencies (Claude, vendor API, observability chain);
 2. opens the containers view;
 3. understands the direction and purpose of one flow, by opening the dynamic view "a tool call";
-4. copies a link that, opened in a new tab, shows that exact view.
+4. copies, from the interface, a link to the view reached at the end ("a tool call") that, opened in a new tab, shows that exact view; the back button then returns to the previous view.
+
+A reader who does not know the factory runs the journey without help during the trials; the automated test proves the links work, this reader says whether boundaries and flows are understandable. Their remarks go in §10.
 
 The same scenario passes with the keyboard only and on a 390 px-wide screen. Each view has a title, a scope, a legend and labelled arrows.
 
 **Guarantees.**
 
-- `make docs-check` is green in CI and counts zero external requests.
+- `make docs-check` is green in CI and counts zero requests to another origin, over every generated page and the search.
 - The deployed pod runs the recorded digest, built from the recorded commit.
 - Unauthorised access is refused for pages, assets and search index; egress is denied, proven from a debug container.
 - No cluster identifier appears in the repository; ADR-0016 accepted.
@@ -227,7 +241,7 @@ The same scenario passes with the keyboard only and on a 390 px-wide screen. Eac
 3. **Ordering:** separate `docs-site/package.json`, or wait for the bootstrap Story's root `package.json`?
 4. **ADR-0013 scope:** accept that the fail-closed gate does not apply to a static docs server?
 5. Run trials T1–T5 now?
-6. Should `documentation/templates/` and `documentation/reviews/` appear in the site?
+6. **Site scope, to decide before T2**: which of `documentation/templates/` and `documentation/reviews/` are served? An excluded folder must not be generated at all, because a page left out of the navigation is still reachable by URL and may be in the search index.
 
 ## 10. Trial results
 
