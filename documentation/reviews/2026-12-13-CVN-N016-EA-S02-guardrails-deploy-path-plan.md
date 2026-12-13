@@ -23,6 +23,7 @@ Each guard step runs with `continue-on-error`; a final step aggregates the outco
 - Add `deploy/` to the path pattern of G3 and of G5.
 - List `deploy/` in step 8 of `CLAUDE.md` (the development process), among the paths reviewed by the committee.
 - Make G3 accept only a filled verdict line: `PASSED` and, on the same line, the 8-hex committee session id, so that a dossier copied from the template with its verdict left unfilled no longer passes (section 2, fact 5), and neither does a hand-typed `PASSED` without a session.
+- Make G5 apply the same id rule to the PR body: the session id must be exactly 8 lower-case hex characters right after the `Committee session` label.
 - One line in `CHANGELOG.md`.
 
 **Out of scope** (not part of this change; the first two are questions in section 9):
@@ -72,7 +73,16 @@ Checked locally on ten verdict lines. Accepted: `` `PASSED` `` or `PASSED` with 
 
 What the check still cannot prove is that the session exists: a person can type an id by hand. It removes the accidental case and makes the deliberate one visible in the diff.
 
-Third, in `CLAUDE.md`, step 8:
+Third, G5 applies the same id rule to the PR body. Its old check, case-insensitive `Committee session.*[0-9a-f]{8}`, accepted any 8 hex characters anywhere after the label on the same line: `Committee session pending; see commit deadbeefcafe0123` passed. The label may be written plain, as in ADR-0012, or bold, as in the PR template:
+
+```diff
+-grep -qiE 'Committee session.*[0-9a-f]{8}'
++grep -qE '(\*\*)?Committee session(\*\*)?: `?[0-9a-f]{8}`?([[:space:]]|$)'
+```
+
+Checked locally on eleven PR-body lines: accepted are `` - **Committee session**: `a1b2c3d4` ``, `Committee session: a1b2c3d4` and a full body containing the first; rejected are the template's `` `<8 hex>` ``, `pending`, `n/a`, upper-case, 9 or 6 hex characters, a lower-case label, and the stray-hex line above. The G5 step run locally under `bash -e` against this branch passes only the body with a real id.
+
+Fourth, in `CLAUDE.md`, step 8:
 
 ```diff
 -PRs touching `core/auth/`, `core/config/`, `core/observability/`, the Dockerfile, the compose file or `.github/workflows/` are also submitted to the committee in `pr_review`
@@ -119,8 +129,9 @@ None.
 
 1. A PR that changes only files under `deploy/` fails G3 without a `PASSED` dossier and fails G5 without a committee session line.
 2. A dossier whose verdict line is still the template placeholder, `PENDING`, or `PASSED` without a committee session id does not satisfy G3.
-3. PRs that do not touch `deploy/` see no change in any guard's result, apart from the stricter verdict check.
-4. `CLAUDE.md` step 8 and ADR-0015 invariant 11 list the same paths as G5 for `deploy/`.
+3. A PR body whose `Committee session` line has no 8-hex lower-case id right after the label does not satisfy G5.
+4. PRs that do not touch `deploy/` see no change in any guard's result, apart from the stricter session-id checks.
+5. `CLAUDE.md` step 8 and ADR-0015 invariant 11 list the same paths as G5 for `deploy/`.
 
 ## 9. Questions for the owner
 

@@ -88,8 +88,10 @@ jobs:
         run: |
           CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
           printf '%s\n' "$CHANGED" | grep -qE '^(core/(auth|config|observability|server|http)/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)' || exit 0
-          if ! printf '%s' "$PR_BODY" | grep -qiE 'Committee session.*[0-9a-f]{8}'; then
-            echo "::error::G5 — security-sensitive paths changed: add 'Committee session: <8 hex id>' (pr_review) to the PR body"
+          # Same id rule as G3: exactly 8 lower-case hex characters right after the label, which may be
+          # written plain (ADR-0012) or bold (PR template).
+          if ! printf '%s' "$PR_BODY" | grep -qE '(\*\*)?Committee session(\*\*)?: `?[0-9a-f]{8}`?([[:space:]]|$)'; then
+            echo "::error::G5 — security-sensitive paths changed: add 'Committee session: <8 lower-case hex id>' (pr_review) to the PR body"
             exit 1
           fi
 
