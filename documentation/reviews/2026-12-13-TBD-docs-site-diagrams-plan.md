@@ -1,29 +1,31 @@
 # Plan — `<story id: to be created>` — Local documentation site with architecture diagrams
 
-**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13
+**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13 · **Revision**: 2 (owner review of revision 1 integrated)
 
 > Draft written before the Story exists. The owner creates the Story (`make op-create-story`) and renames this file to `2026-12-13-<cvn_id>-docs-site-diagrams-plan.md` before the committee review.
 
 ## 1. Goal and scope
 
-**Goal.** Give the repository a reproducible way to read `documentation/` as a browsable static site on the developer's machine, and a single, versioned source for the architecture diagrams (factory context, containers, connector anatomy) that renders inside that site.
+**Goal.** Give the repository a reproducible way to read `documentation/` as a browsable static site on the developer's machine, and a single, versioned C4 model as the source of the architecture diagrams, rendered inside that site.
 
-**In scope**
+**In scope (first delivery)**
 
 - A static site generator configured over the existing `documentation/` folder, with no move of existing files.
-- A diagram toolchain: one model source in the repository, rendered into the site.
-- Exact-pinned, hash-checked Python tooling for the docs, installed in an isolated virtual environment.
-- `make` targets: `docs-install`, `docs-build` (strict), `docs-serve`, `diagrams`.
+- A diagram toolchain: one C4 model (`workspace.dsl`) in the repository, exported by `make diagrams`, rendered into the site.
+- Exactly two views: the factory **system context** and the factory **containers** (the architecture already described in `CLAUDE.md` and `documentation/design/factory.md`).
+- Exact-pinned docs tooling installed in an isolated environment.
+- `make` targets: `docs-install`, `docs-build` (strict), `docs-serve`, `diagrams`, `diagrams-check`.
 - Dev container: the docs tooling is installed by `postCreateCommand`.
-- A CI job that runs `make docs-build` (strict: broken links and missing pages fail the build).
-- A first set of diagrams: C4 system context and container views of the factory (the architecture already described in `CLAUDE.md` and `documentation/design/factory.md`).
+- Two CI jobs, both blocking: `docs` (strict build, no Docker) and `diagrams-check` (re-export and diff, Docker).
+- A site that renders fully with external network requests blocked.
 
 **Out of scope**
 
+- The connector anatomy view (component level). Deferred to a follow-up Story once the first connector's structure exists in code; listing it here without a success criterion was an inconsistency in revision 1.
 - Publishing the site anywhere (GitHub Pages, NAS, any host). ADR-0006 forbids publishing workflows; the site is built and served locally only.
 - Any change to `core/`, `connectors/`, the connector Dockerfile or the runtime image.
 - Diagrams of a specific deployment (real hostnames, tunnel, NAS): forbidden by ADR-0009.
-- Rewriting existing documentation content.
+- Rewriting existing documentation content, beyond fixing links the strict build reports.
 
 ## 2. Verified facts
 
@@ -33,138 +35,162 @@ Checked on 2026-12-13.
 
 | Fact | Source |
 |---|---|
-| Latest `mkdocs` on PyPI is 1.6.1. | PyPI JSON API, `mkdocs` |
-| Latest `mkdocs-material` on PyPI is 9.8.2; it requires `mkdocs>=1.6,<2`. | PyPI JSON API, `mkdocs-material` |
-| Material for MkDocs is in maintenance mode: no new features; critical bugs and security fixes until 2027-05-05. | https://squidfunk.github.io/mkdocs-material/blog/2025/11/05/zensical/ |
-| The Material team describes MkDocs 1.x as unmaintained and a supply-chain risk. MkDocs 2.0 (pre-release) drops the plugin system, uses TOML configuration with no migration path, and is incompatible with Material. | https://squidfunk.github.io/mkdocs-material/blog/2026/02/18/mkdocs-2.0 |
-| Zensical is the successor by the Material team, MIT licensed, reads `mkdocs.yml` natively, supports only a subset of MkDocs plugins so far. Latest on PyPI: 0.1.6 (2026-12-08). It does not depend on the `mkdocs` package. | Same Zensical post; PyPI JSON API, `zensical` |
-| Zensical renders Mermaid diagrams in the browser, enabled with a `pymdownx.superfences` custom fence. | https://zensical.org/docs/authoring/diagrams/ |
-| `mkdocs-kroki-plugin` latest is 1.8.0 (2026-10-22). It requires `mkdocs>=1.5.0,<=1.6.1`, plus `properdocs`, `httpx`, `defusedxml`, `result`. Its default `server_url` is the public service `https://kroki.io` unless `KROKI_SERVER_URL` is set. | PyPI JSON API and README, `mkdocs-kroki-plugin` |
-| Kroki's core image `yuzutech/kroki` includes the Structurizr renderer (`/structurizr` endpoint); Mermaid, BPMN and Excalidraw need companion containers. | https://docs.kroki.io/kroki/setup/install |
-| Structurizr CLI and Lite are end of life, replaced by commands of a single tool (`local`, `export`, `validate`, ...). | https://docs.structurizr.com/eol |
-| The Structurizr `export` command supports, among others, `plantuml`, `plantuml/c4plantuml`, `mermaid`, `static`, `json`. | https://docs.structurizr.com/export |
-| The unified image is `structurizr/structurizr`, used as `docker run ... structurizr/structurizr export -w <file> -f <format> -o <dir>`. | Third-party ADR dated 2026-04-10: https://formulamonks.github.io/scaffoldizr/adrs/0003-unified-structurizr-docker |
+| Latest `mkdocs` on PyPI is 1.6.1; latest `mkdocs-material` is 9.8.2 and requires `mkdocs>=1.6,<2`. | PyPI JSON API |
+| Material for MkDocs is in maintenance mode: critical bugs and security fixes until 2027-05-05. | https://squidfunk.github.io/mkdocs-material/blog/2025/11/05/zensical/ |
+| The Material team describes MkDocs 1.x as unmaintained. MkDocs 2.0 (pre-release) drops plugins, uses TOML with no migration path, and is incompatible with Material. | https://squidfunk.github.io/mkdocs-material/blog/2026/02/18/mkdocs-2.0 |
+| Zensical: successor by the Material team, MIT, reads `mkdocs.yml`, subset of MkDocs plugins. Latest 0.1.6 (2026-12-08). Does not depend on `mkdocs`. | Same post; PyPI JSON API |
+| Zensical validates internal links (`invalid_links`) and anchors (`invalid_link_anchors`) by default, as warnings; `strict: true` in `mkdocs.yml` (or `--strict`) makes the build exit 1 after reporting all issues. | https://zensical.org/docs/setup/validation/ |
+| Zensical loads Google Fonts unless `theme.font: false`, which falls back to system fonts. | https://zensical.org/docs/setup/fonts/ |
+| Zensical renders Mermaid in the browser via a `pymdownx.superfences` custom fence. | https://zensical.org/docs/authoring/diagrams/ |
+| `mkdocs-kroki-plugin` 1.8.0 requires `mkdocs<=1.6.1` plus `properdocs`, `httpx`, `defusedxml`, `result`; default server is the public `https://kroki.io`. | PyPI JSON API and README |
+| Structurizr CLI and Lite are end of life, replaced by commands of one tool (`local`, `export`, `validate`, ...). | https://docs.structurizr.com/eol |
+| `export` formats include `mermaid`, `plantuml/c4plantuml`, `static`, `json`, `png`, `svg`. | https://docs.structurizr.com/export |
+| Official images: `structurizr/structurizr:2026.09.19` (hardened Alpine), `2026.09.19-noble` (for CI), `2026.09.19-playwright` (Playwright base, "includes the dependencies needed for PNG/SVG export"), `preview`. Java 21 for the `.war`. All commands are free except `server`. | https://docs.structurizr.com/binaries |
+| **Contradiction:** the PNG/SVG export page says export is not available in the prebuilt Docker image and only works from source or the preview `.war`. It drives headless Chromium through Playwright, and the first run downloads Chromium. | https://docs.structurizr.com/export/png-and-svg |
+| VitePress: latest stable `1.6.4` (2025-08-05, depends on Vite 5); `next` is `2.0.0-alpha.21` (2026-10-25). MIT. Dependency tree includes Vue, Vite, Shiki, minisearch, `@docsearch/*`. | npm registry |
+| VitePress `srcDir` reads Markdown from a folder in place; `srcExclude` excludes globs; dead links fail the build by default (`ignoreDeadLinks: false`). | https://vitepress.dev/reference/site-config |
+| VitePress local search (`provider: 'local'`) builds an in-browser minisearch index, no server. | https://vitepress.dev/reference/default-theme-search |
 
-**Assumed (to verify at implementation, before pinning)**
+**Assumed (to settle in the trials of §3.4)**
 
-- The exact current tag and digest of `structurizr/structurizr` and its licence (Docker Hub is not reachable from the drafting environment; the image name comes from a third-party source, not from structurizr.com).
-- Kroki latest release `v0.34.0` (dated 25 October, year read as 2026).
-- Where Zensical and Material load the Mermaid JavaScript from (bundled or a CDN). If a CDN, the page fetches a third-party script at view time; see risk R3.
+- Where Zensical loads the Mermaid JavaScript from (bundled or a CDN).
+- Whether a Mermaid block can be included from a `.mmd` file (snippets) rather than pasted into the page.
+- Whether VitePress's dead-link check also covers anchors (the page only describes links).
 - `python3` and `venv` are available in the dev container base image (the current `postCreateCommand` already uses `pipx`).
+- Kroki latest release `v0.34.0` (25 October, year read as 2026). Only relevant to the rejected Kroki option.
 
 **Could not verify**
 
-- Zensical support for `mkdocs-kroki-plugin` (not listed in its documentation; assumed unsupported).
-- What `properdocs` (a dependency of the Kroki plugin) is exactly: its PyPI metadata describes it as "Project documentation with Markdown" with MkDocs-like dependencies; it may be a fork of MkDocs. Its role in the plugin was not checked.
+- Zensical support for `mkdocs-kroki-plugin` (assumed unsupported).
+- What `properdocs` is exactly (it may be a fork of MkDocs).
 
 ## 3. Approach
 
-### 3.1 Options compared
+### 3.1 Candidates
 
-**Site generator**
+Four combinations are compared. Kroki at build time (any generator) and MkDocs 1.6.1 + Material are kept in §3.3 as rejected alternatives.
 
-| | G1 — MkDocs 1.6.1 + Material 9.8.2 | G2 — Zensical 0.1.6 |
+| | **A — Zensical + Structurizr → Mermaid** | **B — Zensical + Structurizr → SVG** | **C — VitePress + Structurizr → SVG** | **D — Zensical + Mermaid written in pages** |
+|---|---|---|---|---|
+| What it brings | One C4 model; strict link and anchor validation; documented Mermaid support; browser preview | Same site and model; diagrams readable without a Mermaid engine in the browser; rendering independent of the generator | Reuses the repository's Node tooling; `srcDir` reads `documentation/` in place; local search; SVG as plain Markdown images | Shortest chain for two diagrams |
+| Diagram source | `workspace.dsl` | `workspace.dsl` | `workspace.dsl` | Each page |
+| Shared C4 model | Yes | Yes | Yes | No: shared elements maintained by hand in each view |
+| Export step | `structurizr/structurizr` (plain image) `export -format mermaid` | Playwright image or `.war` + headless Chromium | Same as B | None |
+| Browser-side JS for diagrams | Mermaid (origin to verify) | None | None | Mermaid |
+| New toolchain | Python venv (Zensical tree) | Python venv | npm devDependencies (Vue, Vite, Shiki...) | Python venv |
+| Maturity risk | Zensical 0.x | Zensical 0.x; SVG export in Docker contradicted by the docs | VitePress stable is 16 months old on Vite 5; 2.0 still alpha. `package.json` does not exist yet (bootstrap Story). | Zensical 0.x |
+| To verify | `.mmd` inclusion, both views legible, offline load | SVG export reproducible in Docker | Existing links and anchors, SVG export | Accept dropping the shared-model requirement |
+
+### 3.2 Recommendation (conditional)
+
+**A — Zensical + Structurizr → Mermaid**, provided that trials T1–T3 pass: both views are legible, the site renders with external requests blocked, and regeneration is checked in CI.
+
+- If Mermaid legibility fails (T2) → **B**, keeping the site and the model, if T4 shows the SVG export is reproducible in a pinned container.
+- If the owner sets "Node tooling only" as a repository goal → **C**, after the bootstrap Story has created `package.json`, and accepting VitePress 1.6.4 or the 2.0 alpha.
+- **D** only if the owner drops the shared C4 model requirement.
+
+The generator and diagram choice is an owner decision (§9).
+
+### 3.3 Rejected alternatives
+
+- **MkDocs 1.6.1 + Material 9.8.2.** Mature, but its maintainers end support on 2027-05-05 and MkDocs 2.0 breaks it. Kept only as an emergency fallback for A, B or D.
+- **Kroki at build time (`mkdocs-kroki-plugin` + self-hosted `yuzutech/kroki`).** Pins MkDocs 1.x, adds four transitive packages and a running server to every build, and by default sends diagram content to the public `kroki.io` (contrary to ADR-0007 and ADR-0009 unless guarded).
+
+### 3.4 Trials before the committee review
+
+Short, throw-away spikes on a scratch branch, no dependency committed. Each produces a written result (pass/fail, versions, one screenshot) appended to this dossier as §10.
+
+| # | Trial | Pass condition |
 |---|---|---|
-| Maturity | Mature, widely used | Young (0.x), active |
-| Maintenance | MkDocs unmaintained; Material security fixes until 2027-05-05 | Maintained by the Material team |
-| Plugins | Full ecosystem (Kroki plugin works) | Subset only |
-| Exit cost | Forced migration within about 5 months | Low: reads the same `mkdocs.yml` |
-| Python dependencies | Larger tree (Material extras, MkDocs) | Smaller tree, no `mkdocs` package |
+| T1 | Zensical 0.1.6 over `documentation/` with `strict: true` | Build result and list of reported broken links/anchors in the existing Markdown |
+| T2 | Two-view `workspace.dsl` → `export -format mermaid` → included from `.mmd` into a Zensical page | Both views legible; inclusion works without copy-paste |
+| T3 | Serve the T2 site with all external requests blocked (headless browser with a request filter that aborts any non-local URL), `theme.font: false` | Zero external requests; diagrams, fonts and scripts load |
+| T4 | `structurizr/structurizr:2026.09.19-playwright` → `export -format svg -workspace ...` | SVG produced without network access after image pull, identical on two runs |
+| T5 (only if C is still in play) | VitePress `srcDir: documentation` | Build result; count of broken links and anchors; SVG embedding |
 
-**Diagrams**
-
-| | D1 — Mermaid only | D2 — Structurizr DSL rendered by Kroki at build time | D3 — Structurizr DSL exported to Mermaid by `make diagrams` |
-|---|---|---|---|
-| Source | Mermaid blocks in each page | One `workspace.dsl` | One `workspace.dsl` |
-| C4 model, one model / many views | No (Mermaid C4 is per-diagram) | Yes | Yes |
-| Extra Python dependency | None | `mkdocs-kroki-plugin` + `properdocs`, `httpx`, `result`, `defusedxml` | None |
-| Extra service at build time | None | A Kroki container must run during every build | None (Structurizr container only when diagrams change) |
-| Leak risk | None | High if `KROKI_SERVER_URL` is missing: diagrams go to the public `kroki.io` | None |
-| Works with G2 | Yes | Unverified, assumed no | Yes |
-| Generated files | None | None | `.mmd` files committed, must stay in sync with the DSL |
-
-### 3.2 Recommendation
-
-**G2 + D3**, with D1 allowed for small ad-hoc diagrams (sequence diagrams in a design doc).
-
-- D3 keeps one C4 model as source of truth, adds no Python dependency, needs no service during the build, and cannot send diagram content to a third party. The Structurizr container is used only by `make diagrams`, like `make obs-up` already uses Docker.
-- G2 avoids starting on a toolchain that its own maintainers have announced will end in May 2027, and that is not affected by the MkDocs 2.0 break. Because G2 reads `mkdocs.yml` and D3 produces plain Mermaid, falling back to G1 is a one-line change in the requirements file if Zensical proves unstable.
-- D2 is rejected: it pins the docs to MkDocs 1.x, adds four transitive packages and a running server to every build, and its default silently sends content to a public service (contrary to ADR-0007 and ADR-0009 unless guarded).
-
-The generator choice is an owner decision (§9).
-
-### 3.3 Files
+### 3.5 Files (option A)
 
 | File | Change |
 |---|---|
-| `mkdocs.yml` (new) | `site_name`, `docs_dir: documentation`, navigation, `strict: true`, `pymdownx.superfences` Mermaid fence, `exclude_docs` for `templates/` and `reviews/` if the owner wants them out of the site. No `site_url` (nothing is published). |
-| `documentation/requirements-docs.txt` (new) | Exact versions **with hashes** for the generator and its full dependency tree (generated once with `pip-compile --generate-hashes` in a throw-away environment; the tool itself is not added to the repository). |
-| `documentation/architecture/workspace.dsl` (new) | C4 model: people, Claude, tunnel, `mcp-<connector>`, vendor API, collector, Loki, Grafana. Reserved names only (`example.invalid`). |
+| `mkdocs.yml` (new) | `site_name`, `docs_dir: documentation`, navigation, `strict: true`, `validation` with `invalid_links` and `invalid_link_anchors` on, `theme.font: false`, `pymdownx.superfences` Mermaid fence, snippets for `.mmd` inclusion (if T2 confirms), `exclude_docs` per §9. No `site_url` (nothing is published). |
+| `documentation/requirements-docs.txt` (new) | Exact versions **with hashes** for the generator and its full tree (generated once with `pip-compile --generate-hashes` in a throw-away environment; the tool itself is not added to the repository). |
+| `documentation/architecture/workspace.dsl` (new) | C4 model: user, Claude, tunnel, `mcp-<connector>`, vendor API, collector, Loki, Grafana. Reserved names only (`example.invalid`). Two views: context, containers. |
 | `documentation/architecture/generated/*.mmd` (new, generated) | Output of `make diagrams`. Header comment: generated, do not edit. |
-| `documentation/architecture/index.md` (new) | Pages embedding the generated views. |
-| `Makefile` | `docs-install` (creates `.venv-docs`, `pip install --require-hashes`), `docs-build`, `docs-serve` (binds `127.0.0.1` only), `diagrams` (runs the pinned Structurizr image with the repository mounted read-only except the output folder), `diagrams-check` (re-exports to a temporary folder and diffs). |
+| `documentation/architecture/index.md` (new) | Pages including the generated views. |
+| `documentation/assets/` (if T3 shows a CDN) | Vendored Mermaid script, pinned and hash-checked. |
+| `Makefile` | `docs-install` (creates `.venv-docs`, `pip install --require-hashes`), `docs-build`, `docs-serve` (binds `127.0.0.1` only), `diagrams` (pinned Structurizr image by digest, repository mounted read-only except the output folder, `--network none` after pull), `diagrams-check` (re-export to a temporary folder and diff; exit 1 on drift or on a missing generated file). |
 | `.gitignore` | `.venv-docs/`, `site/`. |
 | `.devcontainer/devcontainer.json` | `postCreateCommand` adds `make docs-install`. |
-| `.github/workflows/ci.yml` | New `docs` job: `actions/setup-python` pinned by SHA, `make docs-install`, `make docs-build`. `diagrams-check` stays local unless the owner wants Docker in CI. |
-| `CLAUDE.md` | Common commands section: the four new targets. |
+| `.github/workflows/ci.yml` | Job `docs`: `actions/setup-python` pinned by SHA, `make docs-install`, `make docs-build`. Separate job `diagrams-check`: `make diagrams-check` (Docker available on `ubuntu-latest`). Both required, so a `workspace.dsl` changed without regeneration blocks the PR while the site build stays independent of Docker. |
+| `CLAUDE.md` | Common commands: the five new targets. |
 | `README.md` | One line: how to read the docs locally. |
 | `CHANGELOG.md` | Entry. |
 | `documentation/adr/0015-documentation-toolchain.md` (new) + `index.md` | See §4. |
 
+For B, the `.mmd` files become `.svg` and the Mermaid fence and assets disappear. For C, `mkdocs.yml` and the Python venv are replaced by `.vitepress/config.ts` and npm devDependencies.
+
+### 3.6 Migration cost if the generator must change later
+
+Revision 1 called a fallback to MkDocs + Material "a one-line change". That was understated. A change of generator means: replacing the pinned dependency tree and its hashes, revalidating the Make targets and CI job, checking that each Markdown extension (superfences, snippets, admonitions) behaves the same, and re-running the strict build and the offline test. Keeping the Markdown close to CommonMark and the diagrams in a generator-neutral format (`workspace.dsl`, and SVG in B) is what keeps that cost low, not the shared `mkdocs.yml`.
+
 ## 4. ADR check
 
-- **ADR-0006 (minimal pinned dependencies).** Invariant 5 limits *runtime* dependencies; the docs toolchain is development-only and never enters the connector image, but the spirit of the ADR applies. Respected by: exact versions and hashes (`--require-hashes`), isolated venv, Structurizr image pinned by digest, the new CI action pinned by SHA, no publish step. A **new ADR-0015** is proposed to record the choice of a Python docs toolchain beside the Node project, the "no publication" rule for the site, and the "no external rendering service" rule.
-- **ADR-0007 (no silent fallback).** `strict: true`: a broken link or missing page fails the build. `diagrams-check` fails if generated files drift from the DSL. No rendering service with a public default is used.
-- **ADR-0008 (structured logs).** Not affected: no code in `core/` or `connectors/`.
-- **ADR-0009 (public hygiene).** The DSL uses generic names and reserved domains. `docs-serve` binds to localhost. Diagrams never describe the real deployment.
-- **ADR-0010 (process).** This dossier; the PR touches `.github/workflows/` and the dev container, so it also goes to the committee in `pr_review`.
-- **ADR-0013 (observability fail-closed).** Not applicable: building documentation is not running a connector. Stated explicitly so that no one adds a docs-only bypass to the server.
+- **ADR-0006 (minimal pinned dependencies).** Invariant 5 limits *runtime* dependencies; the docs toolchain is development-only and never enters the connector image, but the spirit applies. Respected by: exact versions and hashes (`--require-hashes`, or the npm lockfile for C), isolated venv, Structurizr image pinned by digest, the new CI action pinned by SHA, no publish step. A **new ADR-0015** records the docs toolchain choice, the "no publication" rule and the "no external rendering service, site renders offline" rule.
+- **ADR-0007 (no silent fallback).** Strict build: a broken link, anchor or missing generated file fails. `diagrams-check` fails on drift. No rendering service with a public default.
+- **ADR-0008.** Not affected.
+- **ADR-0009 (public hygiene).** Generic names and reserved domains in the DSL. `docs-serve` binds to localhost. No deployment-specific diagram.
+- **ADR-0010.** This dossier; the PR touches `.github/workflows/` and the dev container, so it also goes to the committee in `pr_review`.
+- **ADR-0013.** Not applicable: building documentation is not running a connector. Stated so that no one adds a docs-only bypass to the server.
 - **ADR-0002, 0004, 0005, 0011, 0012, 0014.** Not affected.
 
 ## 5. Dependencies
 
 Development only. None enters a connector image.
 
-- Python: `zensical==0.1.6` (or, if the owner picks G1, `mkdocs==1.6.1` and `mkdocs-material==9.8.2`) and its transitive tree, all pinned with hashes. Justification: a browsable, link-checked view of the governance and design documentation, which is the main content of the repository today.
-- Container: `structurizr/structurizr@sha256:<digest>`, used only by `make diagrams`.
-- GitHub Action: `actions/setup-python@<40-char SHA>`.
+- Option A/B/D: `zensical==0.1.6` and its transitive tree, pinned with hashes. Option C: `vitepress` exact version in `devDependencies` and the lockfile.
+- Container: `structurizr/structurizr:2026.09.19@sha256:<digest>` for A; `2026.09.19-playwright@sha256:<digest>` for B or C.
+- GitHub Action: `actions/setup-python@<40-char SHA>` (A, B, D).
 
 ## 6. Risks and rollback
 
 | # | Risk | Mitigation |
 |---|---|---|
-| R1 | Zensical 0.x breaks or lacks a needed feature. | Exact pin; fall back to G1 by changing the requirements file only. |
-| R2 | Material and MkDocs reach end of maintenance (if G1 is chosen). | Planned migration to Zensical before 2027-05-05, recorded in ADR-0015. |
-| R3 | Mermaid JavaScript loaded from a CDN when viewing the site. | Verify at implementation; if so, vendor the script into `documentation/assets/` with a pinned hash, or accept it explicitly in ADR-0015 since the site is local only. |
-| R4 | Generated `.mmd` files drift from the DSL. | `make diagrams-check`; generated header. |
-| R5 | Structurizr export quality in Mermaid is lower than its native renderer. | Accept for now; `plantuml/c4plantuml` export kept as an alternative to evaluate. |
-| R6 | Two language toolchains (Node + Python) in one repository. | Python confined to `documentation/` and `.venv-docs`; recorded in ADR-0015. |
+| R1 | Zensical 0.x breaks or lacks a needed feature. | Exact pin; T1 before committing; fallback cost stated in §3.6. |
+| R2 | Mermaid export of C4 views is hard to read. | T2; switch to B. |
+| R3 | Mermaid JavaScript or fonts loaded from a CDN. | T3; `theme.font: false`; vendor the script if needed. |
+| R4 | Generated files drift from the DSL. | Blocking `diagrams-check` CI job; generated header. |
+| R5 | SVG export not reproducible in Docker (documentation contradicts itself). | T4 before choosing B or C. |
+| R6 | Two language toolchains in one repository (A, B, D). | Python confined to `documentation/` and `.venv-docs`; recorded in ADR-0015. C avoids it at the cost of a heavy npm tree. |
+| R7 | Existing Markdown has links or anchors the strict build rejects. | T1 lists them; fixes are part of this Story. |
 
-**Rollback.** Delete the new files, the Makefile targets, the CI job and the dev container line. No runtime component depends on them.
+**Rollback.** Delete the new files, the Make targets, the CI jobs and the dev container line. No runtime component depends on them.
 
 ## 7. Test plan
 
 - `make docs-install` on a clean dev container: succeeds with `--require-hashes`.
-- `make docs-build`: passes; then introduce a broken relative link in a scratch branch and check that the build fails.
-- `make diagrams` then `make diagrams-check`: passes; edit the DSL without regenerating and check that it fails.
+- `make docs-build`: passes. Negative checks on a scratch branch, each must fail the build: a broken relative link; a broken anchor; a page that includes a generated diagram file that does not exist.
+- `make diagrams-check`: passes after `make diagrams`; fails after editing `workspace.dsl` without regenerating; fails after deleting a generated file.
+- **Offline rendering on a real page:** serve the built site and load `documentation/architecture/index.md` in a headless browser that aborts every non-local request; assert zero external requests and that both diagrams, the scripts and the fonts render.
 - `make docs-serve`: reachable on `127.0.0.1` only.
-- CI `docs` job green on the PR; repo-hygiene job still passes (actions pinned by SHA).
-- `make security` (secret scan) passes on the new files.
+- CI: `docs` and `diagrams-check` jobs green and required; repo-hygiene job still passes.
+- `make security` passes on the new files.
 
 ## 8. Success criteria
 
-- A new contributor reads the whole `documentation/` tree in a browser after `make docs-install docs-serve`, without installing anything by hand.
-- The factory C4 context and container views exist in one DSL file and appear in the site.
-- Every new dependency is pinned exactly (with hash or digest), and ADR-0015 is accepted.
+- After `make docs-install docs-serve`, the whole `documentation/` tree is browsable without any manual install.
+- The context and container views exist in one `workspace.dsl`, both appear in the site and are legible.
+- The site renders with external requests blocked.
+- A `workspace.dsl` change without regeneration fails CI.
+- Every new dependency is pinned exactly (hash, lockfile or digest), and ADR-0015 is accepted.
 - No public rendering service and no publication target is configured anywhere.
 
 ## 9. Questions for the owner
 
-1. **Generator:** Zensical 0.1.6 (recommended) or MkDocs 1.6.1 + Material 9.8.2?
-2. **Diagrams:** D3, Structurizr DSL exported to Mermaid (recommended), or D2 with a self-hosted Kroki, or D1 Mermaid only?
-3. Should `documentation/templates/` and `documentation/reviews/` appear in the site?
-4. Should `diagrams-check` run in CI (needs Docker in the CI job) or stay a local pre-PR check?
-5. Is a new ADR-0015 wanted, or should this be an amendment to ADR-0006?
+1. **Option:** A (recommended, conditional on T1–T3), B, C or D?
+2. **Node only:** is "reuse only the Node tooling" a goal of the repository? If yes, C becomes the default and waits for the bootstrap Story.
+3. Run the trials T1–T4 (and T5 if C stays in play) before the committee review?
+4. Should `documentation/templates/` and `documentation/reviews/` appear in the site?
+5. New ADR-0015, or an amendment to ADR-0006?
 
 ---
 
