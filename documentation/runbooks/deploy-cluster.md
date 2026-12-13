@@ -22,8 +22,9 @@ Applies ADR-0015. **Draft, not validated**: every step is to be checked and corr
 ## Steps
 
 1. **Namespace.** Create a namespace used only by mcp-factory. Apply the default-deny NetworkPolicy and the three allowances of ADR-0015 (ingress controller in; DNS, collector and TCP 443 out).
-2. **Isolation test, before any connector.** Proves invariant 2 of ADR-0015. Record every command and its result as Story evidence.
+2. **Isolation test, before any connector.** Proves invariant 2 of ADR-0015. Record every command and its result as Story evidence, with each address replaced by a placeholder (`<other-namespace-service>`, `<node>`, `<api-service>`, `<api-endpoint>`, `<collector>`) and each test kept under its name, so the evidence stays identifiable without naming the cluster (ADR-0009).
    - **Outbound**, from a throwaway pod in the namespace. Must fail: a service of another namespace on its own port *and* on TCP 443; a node address on TCP 443 and on the kubelet port; the cluster API through its in-cluster service address and through its endpoint address and port. Must succeed: the collector's OTLP port and an external HTTPS site. A test on TCP 443 matters because the internet allowance is on that port: a check on another port can pass while TCP 443 still reaches inside the cluster.
+   - **Positive control for each must-fail test.** Run the same command against the same destination from a source the policy does not restrict (a pod in another namespace, or the node), and confirm that the destination answers. Then record whether the test from the namespace timed out or was refused. Only a timeout is consistent with a policy drop. A refused connection means the packet got through and nothing listened, so it does not prove isolation: change the destination or port and test again.
    - **Policy review.** Read the applied egress policy and check that the exceptions of the TCP 443 rule cover the cluster's pod, service and node address ranges and the cluster API endpoint. Do not accept the result of the outbound test until this matches.
    - **Inbound.** Start a throwaway listener in the namespace with the connector's labels and port. Must fail: a connection from a throwaway pod in another namespace, and from a pod of the namespace that is not the ingress controller. Must succeed: a request through the ingress controller.
 3. **Secrets.** Create the connector's Secrets by hand from files; never from command-line literals that end up in shell history.
@@ -45,12 +46,15 @@ Applies ADR-0015. **Draft, not validated**: every step is to be checked and corr
 Use after a suspected leak of the token Claude sends (once the containment steps above are done) or on a planned rotation. In `oauth` mode tokens come from the identity provider: revoke them there instead.
 
 1. Generate a new random token of at least 32 characters (ADR-0004) into a file, and create or replace the connector's auth Secret from that file as in step 3.
-2. Restart the Deployment: pods read the token at start-up and keep the old value until restarted.
-3. Find the new `server_started` event in Grafana with the deployed build SHA (step 6).
-4. Check from outside that `/mcp` returns 401 with the old token.
-5. In Claude, remove the custom connector and add it again with the new token; list the tools and call one, and find its `tool_completed` event in Grafana.
-6. Delete the token file. Record the time of the rotation and the results of steps 3 to 5 as evidence; never the token.
+2. Bring the connector back with the new token:
+   - **After containment** (Deployment scaled to zero, ingress route deleted): run `helm upgrade --install` again with the same private values file. This restores the replica count and the ingress route, and the new pods read the new Secret. Do not expose the connector before the new Secret exists.
+   - **Planned rotation** (connector running): restart the Deployment, because pods read the token at start-up and keep the old value until restarted.
+3. Wait until the rollout is complete: the rollout status reports success and no pod of the previous ReplicaSet remains. Until then an old pod can still accept the old token, so do not run the checks below earlier.
+4. Find the new `server_started` event in Grafana with the deployed build SHA (step 6).
+5. Check from outside that `/mcp` returns 401 with the old token.
+6. In Claude, remove the custom connector and add it again with the new token; list the tools and call one, and find its `tool_completed` event in Grafana.
+7. Delete the token file. Record the time of the rotation and the results of steps 3 to 6 as evidence; never the token.
 
 ## Evidence to record for the Story transition
 
-Build SHA and image digest; results of the isolation test (outbound, policy review, inbound); time and query of the Grafana checks; results of the exposure checks. Identifiers only, no address.
+Build SHA and image digest; results of the isolation test (outbound with positive controls and timeout or refusal, policy review, inbound), addresses replaced by placeholders; time and query of the Grafana checks; results of the exposure checks. Identifiers only, no address.
