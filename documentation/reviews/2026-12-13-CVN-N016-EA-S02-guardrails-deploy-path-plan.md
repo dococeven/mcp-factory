@@ -64,11 +64,11 @@ Second, G3's verdict check (used for a dossier in the diff and for one reference
 -grep -qE '^\*\*Verdict\*\*: `?PASSED' "$d"
 +verdict_ok() {
 +  grep -E '^\*\*Verdict\*\*: (`PASSED`|PASSED)([[:space:]]|$)' "$1" 2>/dev/null \
-+    | grep -qE '\*\*Committee session\*\*: `?[0-9a-fA-F]{8}`?([[:space:]]|$)'
++    | grep -qE '\*\*Committee session\*\*: `?[0-9a-f]{8}`?([[:space:]]|$)'
 +}
 ```
 
-Checked locally on ten verdict lines. Accepted: `` `PASSED` `` or `PASSED` with a session id such as `` `a1b2c3d4` ``. Rejected: `PASSED` with no session, with `—`, with the template's `` `<8 hex>` ``, with 6 or 9 hex characters; `REJECTED` or the template placeholder `` `PASSED | REJECTED` `` even with a session id. Upper-case hex is accepted, as G5 already does, because the case the committee tooling uses was not checked. The G3 step was also run locally under `bash -e`, as GitHub Actions runs it, against this branch: it fails with this dossier at `PENDING`, with `PASSED` and no session, and with the template placeholder, and passes with `PASSED` and a session id.
+Checked locally on ten verdict lines. Accepted: `` `PASSED` `` or `PASSED` with a session id such as `` `a1b2c3d4` ``. Rejected: `PASSED` with no session, with `—`, with the template's `` `<8 hex>` ``, with 6 or 9 hex characters, with upper-case hex (session ids are always lower-case); `REJECTED` or the template placeholder `` `PASSED | REJECTED` `` even with a session id. The G3 step was also run locally under `bash -e`, as GitHub Actions runs it, against this branch: it fails with this dossier at `PENDING`, with `PASSED` and no session, and with the template placeholder, and passes with `PASSED` and a session id.
 
 What the check still cannot prove is that the session exists: a person can type an id by hand. It removes the accidental case and makes the deliberate one visible in the diff.
 

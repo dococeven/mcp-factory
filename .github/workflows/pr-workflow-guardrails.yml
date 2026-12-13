@@ -63,7 +63,7 @@ jobs:
           # on the same line, the 8-hex committee session id (ADR-0012, invariant 1).
           verdict_ok() {
             grep -E '^\*\*Verdict\*\*: (`PASSED`|PASSED)([[:space:]]|$)' "$1" 2>/dev/null \
-              | grep -qE '\*\*Committee session\*\*: `?[0-9a-fA-F]{8}`?([[:space:]]|$)'
+              | grep -qE '\*\*Committee session\*\*: `?[0-9a-f]{8}`?([[:space:]]|$)'
           }
           for d in $IN_DIFF; do verdict_ok "$d" && exit 0; done
           if [ -n "$IN_BODY" ] && [ -f "$IN_BODY" ] && verdict_ok "$IN_BODY"; then exit 0; fi
