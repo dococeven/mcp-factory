@@ -1,6 +1,6 @@
 # Plan — `<story id: to be created>` — Documentation server on the cluster with architecture diagrams
 
-**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13 · **Revision**: 4.2
+**Story**: `<to be created by the owner>` · **wp**: `wp#<n>` · **Issue**: #<n> · **Date**: 2026-12-13 · **Revision**: 4.3
 
 > Draft written before the Story exists. The owner creates the Story (`make op-create-story`) and renames this file to `2026-12-13-<cvn_id>-docs-site-diagrams-plan.md` before the committee review.
 >
@@ -11,6 +11,7 @@
 > R4: owner review of R3.1. R3 wrongly stated that Structurizr's interactivity needs its paid server; the free `export -format static` produces an interactive viewer. Corrected, and Structurizr is back in the comparison. Three integrations are now tested on the same views with the same reading scenario; the reading scenario becomes an acceptance criterion; CI, cluster and delivery gaps closed; §10 added.
 > R4.1: owner review of R4 (verdict: run the trials, reserve deployment approval). The tested journey now goes to the dynamic view with a link copied from the interface; the delivered artefact's digest is verified per release, including OCI index vs platform manifest; the no-external-request check covers the whole generated site; the site scope is decided before T2.
 > R4.2: owner review of R4.1 and trials T3–T5 completed. Evidence moves the recommendation from I1 to **I2** (§3.3), and shows that Zensical removes the three Starlight adaptations of T2. I3's Docker dependency in CI, the root build context, the home page, the Content-Security-Policy and the dormant CDN strings are now explicit.
+> R4.3: owner review of R4.2; the plan is aligned on **Zensical + I2**: `.c4` sources and `/architecture/` excluded from the generator, three-stage image with both runtimes pinned, CI/image parity for Python and Node, Starlight leftovers removed, full keyboard journey on I2 recorded.
 
 ## 1. Goal and scope
 
@@ -18,7 +19,8 @@
 
 **In scope (first delivery)**
 
-- A site generator over the existing `documentation/` folder. Existing pages stay plain Markdown, in place; only the new architecture page may use MDX.
+- A site generator (Zensical) over the existing `documentation/` folder. Existing pages stay plain Markdown, in place, unchanged; one new page, `documentation/index.md`.
+- The architecture viewer (LikeC4 static build) served under `/architecture/`, linked from the pages; the model sources are not part of the generated site.
 - One architecture model in the repository and **three views**: factory system context, containers, and one dynamic view, "a tool call", reached from the relationship Claude → connector (see §3.4).
 - Each view meets the C4 checklist ([c4model.com](https://c4model.com/diagrams/checklist)): title, stated type and scope, legend, every element named with its purpose and technology, every arrow labelled in its direction with its protocol.
 - The reading scenario of §8 as an acceptance criterion, on desktop, on a narrow screen and with the keyboard.
@@ -95,7 +97,7 @@ Checked on 2026-12-13. Versions from the npm registry and PyPI JSON APIs unless 
 | CI profile of `docs-check` | Node | Node | **Node + Docker**: `validate` and `export` run the `structurizr/structurizr` image in the CI job (or Java 21 with the `.war`), which changes the `docs` job's runtime profile |
 | T3 result | Pass **with the wrapper**; without it, no shareable link and a CDN font | **Pass natively** (one build flag) | Partial: see §10 |
 
-Starlight's site needs the docs folder through a symlink `docs-site/src/content/docs → ../../documentation` (T2); consequently the image's **build context is the repository root**, not `docs-site/` (§3.9).
+Whatever the generator, the site reads `documentation/` at the repository root (Zensical: `docs_dir`; Starlight would also need a symlink), so the image's **build context is the repository root**, not `docs-site/` (§3.9).
 
 ### 3.3 Recommendation (after trials, R4.2)
 
@@ -110,7 +112,7 @@ Starlight's site needs the docs folder through a symlink `docs-site/src/content/
 ### 3.4 Decisions that remove ambiguities
 
 - **"Follow a relationship".** The first delivery includes a third view: a dynamic view "a tool call" (Claude → ingress → connector → vendor API, and the connector → collector event), reached from the relationship Claude → connector via `navigateTo` in LikeC4, and from the containers view by double-click in Structurizr. A relationship's own details (description, technology) are also shown where the tool allows. If the owner prefers two views, this item and its scenario step are removed.
-- **"Markdown in place".** Existing pages stay `.md`, unchanged except for fixes the link check demands. Only the new architecture page uses MDX (I1). T2 produces the inventory of every page, link, anchor and attachment that needs a change; the Story does not start if that inventory implies a rewrite.
+- **"Markdown in place".** Existing pages stay `.md`, unchanged except for fixes the link check demands. No MDX. T2 produced the inventory of every page, link, anchor and attachment that needs a change; with Zensical that inventory is empty (§10).
 
 ### 3.5 Trials before the committee review
 
@@ -130,9 +132,9 @@ T1–T5 run in a cloud container. The cluster tests (§3.6) are the owner's, in 
 
 - **Exposure.** Recommended: **private**, reachable only from the owner's private network or through the identity provider, final choice by the owner (§9). The content is public on GitHub, but the site would reveal the deployment's host name.
 - **Namespace and release.** A dedicated namespace and an independent Helm release for the docs, subject to the final ADR-0015. NetworkPolicy: ingress only from the ingress controller to the docs port; **no egress**.
-- **Image.** Multi-stage build: pinned Node image to build; pinned unprivileged static web server to serve, non-privileged port, read-only root filesystem, `emptyDir` for temporary files. OCI labels carry the commit SHA (`org.opencontainers.image.revision`) and the tag. Optional provenance attestation at build time ([Docker provenance](https://docs.docker.com/build/metadata/attestations/slsa-provenance/)).
+- **Image.** Three stages, each base image pinned by digest: (1) **Python** with the hash-pinned Zensical requirements, `zensical build --strict`; (2) **Node** with the lockfile, `likec4 validate` then `likec4 build --use-hash-history --base /architecture/`; (3) **unprivileged static web server**, which receives the site from stage 1 and the viewer from stage 2 under `/architecture/`. Serving stage: non-privileged port, read-only root filesystem, `emptyDir` for temporary files. OCI labels carry the commit SHA (`org.opencontainers.image.revision`) and the tag. Optional provenance attestation at build time ([Docker provenance](https://docs.docker.com/build/metadata/attestations/slsa-provenance/)).
 - **Cluster checks in the runbook (owner).**
-  - Authorised access works; access from an unauthorised source is refused for the HTML pages, **the static assets and the search index** (Starlight's Pagefind files), not only the home page.
+  - Authorised access works; access from an unauthorised source is refused for the HTML pages, **the static assets and the search index** (Zensical's `search.json`, and the viewer's assets under `/architecture/`), not only the home page.
   - Egress denial checked from an ephemeral debug container attached to the docs pod (`kubectl debug`), which shares the pod's network and therefore its policy; the served image may not contain `curl`, so a failure from inside it would prove nothing.
   - The NetworkPolicy is checked against the cluster's network plugin (a policy that is not enforced protects nothing), with a positive control from an unrestricted pod, as in the ADR-0015 runbook ([NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/)).
 
@@ -153,36 +155,40 @@ T5 before the committee only qualifies the container design; it does not stand f
 
 If the generator changes, the model and the Markdown stay; the site project, lockfile, Make targets, CI job, Markdown extensions in use and image build stage change. I2 and I3 are the cheapest to migrate because the viewer is generator-independent.
 
-### 3.9 Files (I1; I2 and I3 differ only where noted)
+### 3.9 Files (Zensical + I2)
 
 | File | Change |
 |---|---|
-| `documentation/architecture/*.c4` (or `workspace.dsl` for I3) | Model and three views; generic names only. |
-| `documentation/index.md` (new) | Home page: none exists today, so `/` is a 404 (T2). |
-| `docs-site/` | Astro + Starlight project reading `../documentation`; `starlight-links-validator`; LikeC4 Vite plugin and `architecture.mdx` (I1), or a copy step of the viewer into `/architecture/` (I2, I3). No external fonts, analytics or scripts. |
-| `docs-site/package.json` + lockfile | Exact versions (ADR-0006), or the root `package.json` once the bootstrap Story exists (§9). |
-| `docs-site/tests/` | Playwright test of §3.10, run on the built output. |
-| `docs-site/Dockerfile` | Build and serve stages, both pinned by digest; OCI labels. **Build context: repository root** (`docker build -f docs-site/Dockerfile .`), because the site reads `documentation/` (symlink with Starlight, `docs_dir` with Zensical). A `.dockerignore` keeps `node_modules`, build output and everything outside `documentation/` and `docs-site/` out of the context. |
-| `docs-site/nginx.conf` | Static server: `Content-Security-Policy` with `default-src 'self'` (and `connect-src`, `font-src`, `frame-src` limited to `'self'`), `X-Content-Type-Options`, `try_files`, custom 404. Defence in depth for dormant third-party URLs in bundles (§10, T4). |
-| `deploy/docs-chart/` | Separate chart: Deployment, Service, Ingress, NetworkPolicy; host name, digest and exposure as required private values. Sensitive path (ADR-0015 invariant 11). |
+| `documentation/index.md` (new) | Home page: none exists today, so `/` is a 404 (T2). Links to the architecture views. |
+| `documentation/architecture/*.c4` (new) | LikeC4 model and three views; generic names only. **Excluded from the site** (below): never copied, never indexed. |
+| `mkdocs.yml` (new, root) | `docs_dir: documentation`, `strict: true`, `validation` (`invalid_links`, `invalid_link_anchors`), `theme.font: false`, `exclude_docs: templates/ reviews/ architecture/`. Excluding `architecture/` keeps the `.c4` sources out and leaves the `/architecture/` path free for the viewer (verified in T2-Z: no `.c4` in the output, no generated `/architecture/`). |
+| `docs-site/requirements.txt` (new) | Zensical and its tree, exact versions **with hashes** (`pip install --require-hashes`). |
+| `docs-site/package.json` + lockfile (new) | `likec4`, `@playwright/test`, exact versions. Separate from the root `package.json` of the connectors (§9). |
+| `docs-site/build.sh` (new) | Runs the two builds and places the viewer under `site/architecture/`; used by `make docs-check` and by the Dockerfile, so both assemble the site the same way. |
+| `docs-site/tests/` (new) | Browser suite and static scan of §3.10, plus the reviewed allowlist of dormant strings. |
+| `docs-site/Dockerfile` (new) | Three stages of §3.6, all pinned by digest; OCI labels. **Build context: repository root** (`docker build -f docs-site/Dockerfile .`), with a `.dockerignore` keeping everything but `documentation/`, `mkdocs.yml` and `docs-site/` out of the context. |
+| `docs-site/nginx.conf` (new) | `Content-Security-Policy` with `default-src 'self'` and `connect-src`, `font-src`, `frame-src` limited to `'self'`; `X-Content-Type-Options`; `try_files`; custom 404. Defence in depth for the dormant third-party URLs in the LikeC4 bundles (§10, T4). |
+| `.python-version`, `.nvmrc` | The single source of the Python and Node versions for CI, local runs and the Dockerfile build stages. |
+| `deploy/docs-chart/` (new) | Separate chart: Deployment, Service, Ingress, NetworkPolicy; host name, digest and exposure as required private values. Sensitive path (ADR-0015 invariant 11). |
 | `Makefile` | `docs-install`, `docs-serve`, `docs-check`, `docs-image`. |
-| `.github/workflows/ci.yml` | Job `docs`: `make docs-install`, `make docs-check`. No image build, no push. |
-| `documentation/runbooks/deploy-docs.md` | §3.6 checks and §3.7 delivery steps; no address. |
-| `documentation/adr/0016-documentation-site.md` + index | §4. |
+| `.github/workflows/ci.yml` | Job `docs`: `actions/setup-python` and `actions/setup-node` pinned by SHA, reading `.python-version` and `.nvmrc`; `make docs-install`; `make docs-check`. No Docker needed, no image build, no push. |
+| `documentation/runbooks/deploy-docs.md` (new) | §3.6 checks and §3.7 delivery steps; no address. |
+| `documentation/adr/0016-documentation-site.md` (new) + index | §4. |
 | `CLAUDE.md`, `README.md`, `CHANGELOG.md` | Commands and pointer. |
 
 ### 3.10 CI: one entry point
 
 `make docs-check` runs, in order, and fails on the first error:
 
-1. Model validation (`likec4 validate`, or Structurizr `validate` for I3).
-2. One site build (strict links and anchors).
+1. Model validation (`likec4 validate`).
+2. One build through `docs-site/build.sh`: Zensical strict (relative links and anchors) and the viewer under `/architecture/`.
 3. Browser test on that build, served locally, following **the real reading journey of §8 to its end**:
    - from the context view, open the containers view, then the dynamic view "a tool call" through the interface (relationship `navigateTo` in LikeC4; in Structurizr, double-click is a **hypothesis** to confirm, otherwise an explicit link evaluated with the same criteria);
    - copy the link **from the interface** (share or copy-link control, or the address bar if the tool exposes the view in the URL), open it in a new page, and assert that the view shown is "a tool call";
    - the back button returns to the previous view, then to the previous page;
    - the same journey is run with the keyboard only and at 390 px wide;
-   - a page referencing an unknown view id fails (at build for I1; by the test for I2 and I3);
+   - every internal link of every generated page answers 200; **Zensical does not validate absolute links** (T2-Z: `/design/nope/` passed the strict build), so pages use relative links, and links to the viewer (`/architecture/#/view/<id>/`) are checked by the test: each `<id>` must be a view of the model (`likec4 export json`), and an unknown id fails;
+   - the keyboard journey is the one recorded in §10 (Tab to the node, Enter to select it, Tab to "Navigate to view", Enter; Tab to the relationship's "Navigate to view", Enter);
    - network check at **browser-context level** (`context.route`), service workers blocked (`serviceWorkers: 'block'`): every request whose origin differs from the **exact origin of the served site** is counted, and the test fails if the count is not 0 ([Playwright network](https://playwright.dev/docs/network));
    - the check covers **every generated page**, not only the architecture page: a crawl loads each HTML file of the build, and the interactive paths (diagram navigation, **search** with a query that returns results) are run in the browser;
    - a static scan of every generated HTML, CSS and JS file lists absolute URLs to other origins (`src`, `href` of stylesheets and scripts, `@import`, `url()`, `@font-face`); a hit fails unless it is a plain hyperlink the reader must click, or a **dormant string listed in a reviewed allowlist** with the reason it is never fetched (T4 found the LikeC4 bundles embed CDN font URLs that are not requested at run time);
@@ -191,7 +197,7 @@ If the generator changes, the model and the Markdown stay; the site project, loc
 
 The CI job runs only `make docs-check`; there is no separate `docs-build` step that could pass without the test.
 
-**Same checks on the image.** CI builds the site with the Node version of the Dockerfile's build stage (read from `.nvmrc`, which the Dockerfile also uses). At each release, the runbook runs the same browser suite and static scan **against the container pulled by digest** (§3.7 step 3), so a divergence between the CI build and the image build is caught before deployment (done in T5).
+**Same checks on the image.** CI and the Dockerfile use the same versions of **both runtimes** (`.python-version`, `.nvmrc`; the Dockerfile's build-stage tags match them, checked by a small test) and the **same lockfiles** (`docs-site/requirements.txt` with hashes, `docs-site/package-lock.json`), and both assemble the site with `docs-site/build.sh`. At each release, the runbook runs the same browser suite and static scan **against the container pulled by digest** (§3.7 step 3), so a divergence between the CI build and the image build is caught before deployment (done in T5).
 
 ## 4. ADR check
 
@@ -207,14 +213,16 @@ The CI job runs only `make docs-check`; there is no separate `docs-build` step t
 
 Development only; the served image holds static files and a web server.
 
-- npm, exact versions: `astro`, `@astrojs/starlight`, `starlight-links-validator`, `likec4` (I1, I2), React if required by I1, `@playwright/test`.
-- Images: Node (build), unprivileged static web server (serve), `structurizr/structurizr` (I3 export only), all by digest.
+- Python, exact versions with hashes: `zensical` and its tree.
+- npm, exact versions: `likec4`, `@playwright/test`.
+- Images, by digest: Python (site build), Node (viewer build), unprivileged static web server (serve). No Structurizr image.
+- GitHub Actions, by SHA: `actions/setup-python`, `actions/setup-node`.
 
 ## 6. Risks
 
 | # | Risk | Mitigation |
 |---|---|---|
-| R1 | Starlight 0.x or LikeC4 monthly releases break the build. | Exact pins; upgrades are their own Story. |
+| R1 | Zensical 0.1.x or LikeC4 monthly releases break the build. | Exact pins and hashes; upgrades are their own Story, re-running the full `docs-check` and the image checks. |
 | R2 | Existing Markdown needs changes. | T2 inventory before starting. |
 | R3 | A viewer loads fonts or scripts from a CDN. | T4 counts requests; vendor what is needed or drop the option. |
 | R4 | Iframe embedding (I3) breaks back button or deep links. | T3; link to the viewer instead of embedding. |
@@ -248,7 +256,7 @@ The same scenario passes with the keyboard only and on a 390 px-wide screen. Eac
 
 ## 9. Questions for the owner
 
-1. **Generator:** Zensical (zero adaptations, Python + Node) or Starlight (three adaptations, Node only)?
+1. ~~Generator~~ **Agreed 2026-12-14 by the owner in review of R4.2: Zensical + I2.**
 2. **Exposure:** private network only, or behind the identity provider? (Public not recommended.)
 3. **Third view:** keep the dynamic view "a tool call" in the first delivery?
 4. **Ordering:** separate `docs-site/package.json`, or wait for the bootstrap Story's root `package.json`?
@@ -265,9 +273,11 @@ Run on 2026-12-13 in a cloud container (Node 22.23.5, Docker 29.9.3, Chromium vi
 | T1 | LikeC4 model | **Pass.** Three views valid (`likec4` 1.61.1). The relationship Claude → Ingress carries `navigateTo toolCall`; every edge has an accessible label with its technology and "Opens view toolCall". | `validate` output |
 | T1 | Structurizr model | **Pass.** Same views; `validate` exit 0; `export -format static` runs in the **plain image with `--network none`** (no Playwright), 2.4 MB. The intro dialog is disabled by a **workspace-level** property (a views-level property is ignored). One-line style blocks are rejected by the DSL. | `structurizr/structurizr:2026.09.19@sha256:7211…` |
 | T2 | Starlight over the decided scope | **Pass with three adaptations, no page rewritten.** 24 sources → 24 routes + 404; nothing from `templates/` or `reviews/`. Adaptations: titles from H1 (custom loader; Astro 7 needs `@astrojs/markdown-remark` to run remark plugins, used to drop the duplicate H1); `.md` links rewritten to routes (**the validator's defaults let the 14 broken `.md` links of `adr/index.md` pass silently**; `errorOnRelativeLinks: true` exposes them); symlink `src/content/docs → documentation/` because the validator resolves pages there. With strict settings a broken page link and a broken anchor fail the build. No home page. | `astro` 7.5.1, Starlight 0.43.3, validator 0.27.2 |
+| T2-Z2 | Zensical + viewer path (R4.3) | `exclude_docs: architecture/` with `factory.c4` inside `documentation/architecture/`: build strict OK, **no `.c4` in the output, no generated `/architecture/`**, search index without architecture entries; the new `index.md` gives `/`. **Absolute links are not validated** (a link to `/design/nope/` passes): covered by the browser test (§3.10). | |
 | T2-Z | Zensical over the same scope | **Pass with zero adaptations.** 24 pages; titles from H1, one H1 per page; `.md` links resolved (`./0001-…/`); `strict` + `validation` make a broken page link and a broken anchor fail (exit 1); `exclude_docs` removes the two folders; `theme.font: false`; 25 pages crawled, **0 external requests**, static scan 0 hits. No home page either. Search not exercised (selector not found in the trial). | `zensical` 0.1.6 |
 | T3-I1 | LikeC4 embedded | **Without wrapper: fail.** Clicking opens an overlay; navigation inside it **does not change the URL**; Back leaves the page. **With a ~30-line wrapper on the public API** (`ReactLikeC4`, `onNavigateTo`, URL hash): context → containers → tool call; URL `#view=toolCall` reopens that view in a new tab; Back returns to containers, then context. Navigation buttons are `inert` until hover but reachable by Tab. Dynamic view labels hard to read in the content column. | `@astrojs/react` 7.1.10, React 19.3.1 |
 | T3-I2 | LikeC4 static viewer | **Pass natively with `--use-hash-history`.** Context → containers → tool call; URL `#/view/toolCall/` opens it in a new tab; Back steps through the views; Share control present; Tab reaches "Navigate to view"; legible at 390 px. Without the flag, deep links 404 on a static server (history routes). | `likec4 build` |
+| T3-I2-kb | LikeC4 viewer, keyboard only (R4.3) | **Pass, no mouse.** Tab to the "MCP factory" node, **Enter selects it** (its "Navigate to view" button is `inert` until the node is selected or hovered), Tab, Enter → `#/view/containers/`; Tab to "Relationship from Claude to Ingress", then its "Navigate to view", Enter → `#/view/toolCall/`; that URL opened in a new page shows "A tool call"; Back → containers → context; 0 external requests. The Share dialog offers embed snippets, not a page link, so the link to copy is the address bar (the view is in it); its script snippet points to the site root instead of `/architecture/` (cosmetic, not used). Browser keyboard shortcuts for Back cannot be driven headless; Back is exercised through the history API. | `kb5.js` |
 | T3-I3 | Structurizr static | **Partial.** Standalone: views in the hash (`#Containers`, `#ToolCall`); a copied link reopens the view; Back works. Navigation by arrow keys and Space quick navigation; **double-click to "zoom in" not reproduced under automation**; no link from a relationship to the dynamic view; **no Tab-focusable diagram control**. Embedded by iframe: navigation changes the iframe's URL only; Back works through joint history, but **the top-level address does not carry the view**. Unreadable at 390 px with `autoLayout lr`. | screenshots |
 | T4 | Whole site, runtime | **0 requests to another origin** over every generated page (30), the three viewers and a search returning 17 results (none from excluded folders). The I1 CDN font request disappears with `injectFontCss={false}`. | request log |
 | T4 | Whole site, static scan | **18 hits**: CDN font URLs (`cdn.jsdelivr.net/fontsource/...@latest`) embedded in the LikeC4 bundles of I1 and **I2**, never requested at run time in the trials. Hence the allowlist and CSP of §3.9–§3.10. | scan output |
@@ -275,7 +285,7 @@ Run on 2026-12-13 in a cloud container (Node 22.23.5, Docker 29.9.3, Chromium vi
 | T5 | Image | Built from a root context with the pinned Node and `nginx-unprivileged` stages; pushed to a local registry; **the published digest names an OCI index** (one `linux/amd64` manifest + one attestation manifest), so §3.7 step 5's index-vs-platform check is needed. Local tags removed, image **pulled by digest** and run `--read-only`, `--cap-drop ALL`, `no-new-privileges`, user 101, `/tmp` tmpfs; CSP header served; **I1 and I2 journeys and the T4 crawl re-run against the container: same results.** Sandbox-only: the build stage received the sandbox's proxy CA through a BuildKit secret, not present in the real Dockerfile. | index `sha256:7c07…`, platform `sha256:cfab…` |
 | — | Reader without context | Not run: the owner designates a reader. | |
 
-**Engine decision after trials**: **I2** (LikeC4 static viewer), with **Zensical** as generator unless the owner prefers a Node-only toolchain (then Starlight with the three T2 adaptations). I1 is not retained: it works only with our wrapper and couples the diagrams to Astro. I3 is not retained for exploration quality; Structurizr DSL remains available if strict C4 semantics become a requirement.
+**Engine decision after trials**: **I2** (LikeC4 static viewer) with **Zensical** as generator, agreed by the owner on 2026-12-14. I1 is not retained: it works only with our wrapper and couples the diagrams to Astro. I3 is not retained for exploration quality; Structurizr DSL remains available if strict C4 semantics become a requirement.
 
 ---
 
