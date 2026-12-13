@@ -63,7 +63,7 @@ Output of these targets is filtered by `scripts/gov.sh`: the governance checkout
 |---|---|
 | A workflow change or a fork pull request exfiltrates the tracker key | No secret exists in this repository's GitHub settings; no workflow contacts the tracker |
 | The address leaks through a commit, PR body or pasted log | Identifiers-only rule, output masking, `forbidden-strings` hook, CodeRabbit instruction |
-| The coding agent reads the key | Key lives outside this working tree; `.claude/settings.json` denies reading `.governance.mk`, `.env` and `.forbidden-strings` |
+| The coding agent reads the key | Key lives outside this working tree; `.claude/settings.json` denies reading `.governance.mk`, `.env` and `.forbidden-strings`. Its deny rules (reads, force pushes, pushes to `main`, merges) are best effort: a Bash rule matches the command text, not every way to run the same program. The controls that hold are the `main` ruleset on GitHub and keeping the key outside this working tree |
 | A dossier sent to an LLM provider contains private data | Dossiers are public documents by construction (ADR-0012, invariant 4) |
 | Private prompts or reference material become public | Session records stay in the governance checkout and in the tracker |
 | The key is stolen from the owner's machine | Dedicated tracker account limited to this project, not an administrator account; key rotated on suspicion |
