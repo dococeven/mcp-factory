@@ -22,7 +22,7 @@ Each guard step runs with `continue-on-error`; a final step aggregates the outco
 **In scope.**
 - Add `deploy/` to the path pattern of G3 and of G5.
 - List `deploy/` in step 8 of `CLAUDE.md` (the development process), among the paths reviewed by the committee.
-- Make G3 accept only a filled verdict line, so that a dossier copied from the template with its verdict left unfilled no longer passes (section 2, fact 5).
+- Make G3 accept only a filled verdict line: `PASSED` and, on the same line, the 8-hex committee session id, so that a dossier copied from the template with its verdict left unfilled no longer passes (section 2, fact 5), and neither does a hand-typed `PASSED` without a session.
 - One line in `CHANGELOG.md`.
 
 **Out of scope** (not part of this change; the first two are questions in section 9):
@@ -58,14 +58,19 @@ The code change is in `.github/workflows/pr-workflow-guardrails.yml`. First, `de
 +grep -qE '^(core/(auth|config|observability|server|http)/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/workflows/)'
 ```
 
-Second, G3's verdict check (used twice: for a dossier in the diff and for one referenced in the PR body) accepts only a filled line:
+Second, G3's verdict check (used for a dossier in the diff and for one referenced in the PR body) becomes one function that accepts only a filled line, `PASSED` with the committee session id on the same line, as ADR-0012 invariant 1 requires of every verdict block:
 
 ```diff
--grep -qE '^\*\*Verdict\*\*: `?PASSED'
-+grep -qE '^\*\*Verdict\*\*: (`PASSED`|PASSED)([[:space:]]|$)'
+-grep -qE '^\*\*Verdict\*\*: `?PASSED' "$d"
++verdict_ok() {
++  grep -E '^\*\*Verdict\*\*: (`PASSED`|PASSED)([[:space:]]|$)' "$1" 2>/dev/null \
++    | grep -qE '\*\*Committee session\*\*: `?[0-9a-fA-F]{8}`?([[:space:]]|$)'
++}
 ```
 
-Checked locally on eight lines: rejected are the template placeholder (`` `PASSED | REJECTED` ``), `` `PENDING` ``, `` `REJECTED` ``, `PASSED_LATER` and `` `PASSED`x ``; accepted are `` `PASSED` · **Date**: … ``, `PASSED · **Date**: …` and `` `PASSED` `` alone. The check still does not verify the session id or the date: a person can type `PASSED` by hand. It closes the accidental case, not the deliberate one.
+Checked locally on ten verdict lines. Accepted: `` `PASSED` `` or `PASSED` with a session id such as `` `a1b2c3d4` ``. Rejected: `PASSED` with no session, with `—`, with the template's `` `<8 hex>` ``, with 6 or 9 hex characters; `REJECTED` or the template placeholder `` `PASSED | REJECTED` `` even with a session id. Upper-case hex is accepted, as G5 already does, because the case the committee tooling uses was not checked. The G3 step was also run locally under `bash -e`, as GitHub Actions runs it, against this branch: it fails with this dossier at `PENDING`, with `PASSED` and no session, and with the template placeholder, and passes with `PASSED` and a session id.
+
+What the check still cannot prove is that the session exists: a person can type an id by hand. It removes the accidental case and makes the deliberate one visible in the diff.
 
 Third, in `CLAUDE.md`, step 8:
 
@@ -99,7 +104,7 @@ None.
 ## 6. Risks and rollback
 
 - **Cost and delay.** Every chart change needs a dossier and a committee session. Accepted: the chart is the deployment's isolation boundary.
-- **False confidence.** The guardrails are not required checks on `main` (fact 4): until they are, this change makes `deploy/` *flagged* rather than *protected*. G3 also trusts a hand-typed `PASSED`; the committee session id in the verdict line is not checked.
+- **False confidence.** The guardrails are not required checks on `main` (fact 4): until they are, this change makes `deploy/` *flagged* rather than *protected*. G3 checks that a session id is written, not that the session exists.
 - **Self-modification.** A PR can edit the guardrails and be checked by its own version (assumed fact). The workflow-path gate in G3 and G5 is the only control, and it relies on the owner reading the diff.
 - **Drift between the copies of the path list** (section 3).
 - **Rollback.** Revert the PR; the previous patterns return.
@@ -113,23 +118,22 @@ None.
 ## 8. Success criteria
 
 1. A PR that changes only files under `deploy/` fails G3 without a `PASSED` dossier and fails G5 without a committee session line.
-2. A dossier whose verdict line is still the template placeholder, or `PENDING`, does not satisfy G3.
+2. A dossier whose verdict line is still the template placeholder, `PENDING`, or `PASSED` without a committee session id does not satisfy G3.
 3. PRs that do not touch `deploy/` see no change in any guard's result, apart from the stricter verdict check.
 4. `CLAUDE.md` step 8 and ADR-0015 invariant 11 list the same paths as G5 for `deploy/`.
 
 ## 9. Questions for the owner
 
-Decided on 2026-12-13: the change is attached to `CVN-N016-EA-S02`, and the G3 verdict check is fixed in this PR.
+Decided on 2026-12-13: the change is attached to `CVN-N016-EA-S02`; the G3 verdict check is fixed in this PR and also requires the committee session id on the verdict line.
 
-1. **Session id in G3.** Should G3 also require an 8-hex committee session id in the verdict line, so that `PASSED` cannot be typed alone?
-2. **Single source for the path lists** (section 3): worth a separate change, given that it makes the workflow read a list a PR can edit?
-3. **Other ungated paths.** `scripts/` (including the wrapper that runs the private governance tooling), `.claude/hooks/`, the `Makefile` and `.pre-commit-config.yaml` run code on the owner's machine and are not gated by G3 or G5. Gate them, and in which guard?
-4. **Required checks.** Add `guardrails`, `qa` and `repo-hygiene` as required status checks of the `main` ruleset, so that a failing guard blocks a merge?
+1. **Single source for the path lists** (section 3): worth a separate change, given that it makes the workflow read a list a PR can edit?
+2. **Other ungated paths.** `scripts/` (including the wrapper that runs the private governance tooling), `.claude/hooks/`, the `Makefile` and `.pre-commit-config.yaml` run code on the owner's machine and are not gated by G3 or G5. Gate them, and in which guard?
+3. **Required checks.** Add `guardrails`, `qa` and `repo-hygiene` as required status checks of the `main` ruleset, so that a failing guard blocks a merge?
 
 ### Decisions submitted to the committee
 
 1. Is gating the whole of `deploy/` with both G3 and G5 proportionate, or should G5 cover only part of it?
-2. Is it acceptable to merge this change while the guardrails are not required checks on `main` (fact 4), or should that be a precondition? Is the stricter verdict check sufficient, or should it also require the session id?
+2. Is it acceptable to merge this change while the guardrails are not required checks on `main` (fact 4), or should that be a precondition? Is a verdict check that requires `PASSED` and a written session id, without proving the session exists, sufficient?
 3. Is the self-modification risk (a PR checked by its own edited guardrails) acceptable as is for a single-owner repository, and if not, what control is proportionate?
 
 ---

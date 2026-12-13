@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Guardrails G3 and G5 treat `deploy/` as a code and security-sensitive path (ADR-0015, invariant 11); `CLAUDE.md` step 8 lists it for the committee `pr_review`.
-- Guardrail G3 accepts only a filled verdict line: a dossier whose verdict is still the template placeholder no longer passes.
+- Guardrail G3 accepts only a filled verdict line, `PASSED` with the committee session id: a dossier whose verdict is still the template placeholder, or `PASSED` without a session, no longer passes.
 - Project reframed as **mcp-factory** (ADR-0014): shared `core/`, one package and one container per connector; Zotero is the first Epic. ADR-0002, 0003 and 0005 generalised to all connectors; Zotero design moved to `documentation/connectors/zotero/design.md`; factory design added.
 - Initial specification, security notes, draft Synology deployment and Claude Code prompts.
 - Verified on 12 December 2026: Zotero Web API search, paging, formats, endpoints, full-text and rate-limit behaviour; Claude custom connector authentication options; Tailscale Funnel requirements; Container Manager's DSM requirement.
