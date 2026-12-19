@@ -20,3 +20,4 @@ Never renumber an existing ADR: code, tests and review instructions cite them by
 | 0012 | The expert committee is the default review channel; sessions stay private | active | [`0012-expert-committee-reviews.md`](0012-expert-committee-reviews.md) |
 | 0013 | The full observability chain is mandatory: no run without it | active | [`0013-observability-chain-fail-closed.md`](0013-observability-chain-fail-closed.md) |
 | 0014 | A factory: one shared core, one package and one container per connector | active | [`0014-factory-core-and-connectors.md`](0014-factory-core-and-connectors.md) |
+| 0017 | Which MCP servers steer the owner's agentic projects, and where each one comes from | draft | [`0017-steering-mcp-sourcing-policy.md`](0017-steering-mcp-sourcing-policy.md) |
