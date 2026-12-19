@@ -83,7 +83,7 @@ This ADR decides sources and restrictions. It adds no dependency, deploys nothin
 - **Invariant 4**: OpenProject stays the only orchestrator. An OpenProject MCP server, built-in or built here, is read-only; Story state changes go only through the governance tooling with verdict and evidence (ADR-0011).
 - **Invariant 5**: Nothing in this repository names the owner's instances: no address of OpenProject, Grafana, Langfuse or any other self-hosted product, no account, no key (ADR-0009, ADR-0011). Vendor public endpoints may be cited from vendor documentation.
 - **Invariant 6**: A self-hosted MCP server (sources 2 and 3) is reachable from the internet only on its MCP path, and an unauthenticated request to that path is refused; both are checked in the post-deploy smoke of the adopting Story. A source-3 server runs in the namespace dedicated to mcp-factory, under a default-deny NetworkPolicy that admits ingress only from the ingress controller, as non-root with a read-only root filesystem; the adopting Story's runbook checks each of these. If ADR-0015 is accepted, its isolation invariants apply in full and supersede this list.
-- **Invariant 7**: Every row of the landscape file carries its own check date. A Story that relies on a row re-checks it against the vendor's documentation and updates that row's date only.
+- **Invariant 7**: Every row of the landscape file carries its own check date. A Story that relies on a row re-checks it against the source named for that row (vendor documentation for vendor rows; the package's registry page or repository for community rows) and updates that row's date only.
 
 ## Alternatives rejected
 
