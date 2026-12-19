@@ -39,7 +39,7 @@ A community MCP server is never used, at any step.
 | Observability | LLM tracing: Arize Phoenix | **Not adopted** | — | Langfuse chosen; Phoenix's server is beta and exposes code-mode `execute` |
 | Observability | Sentry | **Wave 2** | 1 if Sentry SaaS; self-hosted Sentry is stdio-only, so not reachable from Claude on the web | org/project-scoped URL |
 | Secrets | 1Password | **No MCP for secret values**, ever | — (1Password itself refuses to expose secrets through MCP) | secrets injected at deploy time by `op` on the owner's side; the Environments MCP (names only, local) may be used by a local coding agent |
-| Secrets/edge | Cloudflare | **Keep** (already used); scope review in wave 2 | 1, vendor-hosted | API token with read permissions only, unless a Story asks for more |
+| Secrets/edge | Cloudflare | **Keep** (already used); **wave 1** | 1, vendor-hosted | API token with read permissions only, unless a Story asks for more |
 | Code | GitHub | **Adopt, wave 1** | 1, vendor-hosted, GA | `/readonly` path or `X-MCP-Readonly: true`; toolsets limited to repos, issues, pull requests, actions |
 | Execution | Docker Hub | **Not adopted** | stdio-only vendor package with write tools | — |
 | Execution | Kubernetes | **Wave 2** | 4, factory connector (only a community server exists) | read-only, namespace-scoped, never cluster-admin; ADR-0015 forbids connector egress to the cluster API, so this connector needs its own ADR |
@@ -56,19 +56,20 @@ Both waves are planned now (owner's decision 2026-12-19); wave 2 starts when wav
 **Wave 1**, in this order:
 
 1. **GitHub**: add the vendor-hosted connector in Claude, read-only path, limited toolsets. Nothing deployed.
-2. **Grafana**: deploy `mcp-grafana` on the cluster, behind authentication, with `--disable-write` and a Viewer service account. Gives Loki and Prometheus as well.
-3. **OpenProject**: new factory Epic, read-only connector over APIv3 (projects, versions, work packages, relations, comments). Design doc under `documentation/connectors/openproject/`.
-4. **Langfuse**: enable its built-in server, scoped key, client allow-list of read tools.
+2. **Cloudflare**: review the existing connector's token against invariant 3 (read permissions only). Nothing deployed.
+3. **Zotero**: the factory's first Epic (core bootstrap and Zotero read-only tools), already planned; its core is reused by the OpenProject connector.
+4. **Grafana**: deploy `mcp-grafana` on the cluster, behind authentication, with `--disable-write` and a Viewer service account. Gives Loki and Prometheus as well.
+5. **OpenProject**: new factory Epic, read-only connector over APIv3 (projects, versions, work packages, relations, comments). Design doc under `documentation/connectors/openproject/`.
+6. **Langfuse**: enable its built-in server, scoped key, client allow-list of read tools.
 
 **Wave 2**, order to be confirmed at the end of wave 1:
 
-5. **Kubernetes**: new factory Epic, read-only connector, with its own ADR for the cluster-API egress exception to ADR-0015.
-6. **Sentry**: vendor-hosted connector, if the owner's projects report to Sentry SaaS.
-7. **Slack**: Slack app, then vendor-hosted connector, read tools first.
-8. **Notion** and **Todoist**: vendor-hosted connectors, for notes and personal tasks.
-9. **Cloudflare**: review the existing connector's token against invariant 3.
+7. **Kubernetes**: new factory Epic, read-only connector, with its own ADR for the cluster-API egress exception to ADR-0015.
+8. **Sentry**: vendor-hosted connector, if the owner's projects report to Sentry SaaS.
+9. **Slack**: Slack app, then vendor-hosted connector, read tools first.
+10. **Notion** and **Todoist**: vendor-hosted connectors, for notes and personal tasks.
 
-Zotero stays the factory's first Epic and is not part of either wave. Prometheus and Loki need no Story of their own.
+Prometheus and Loki need no Story of their own.
 
 ### 4. Scope of this ADR
 
@@ -94,7 +95,7 @@ This ADR decides sources and restrictions. It adds no dependency, deploys nothin
 
 ## Consequences
 
-- **Positive**: Claude can read the whole observability chain, the code and the backlog with official or factory-built read-only servers; wave 1 deploys only two components (the Grafana server and the OpenProject connector); secrets never enter model context.
+- **Positive**: Claude can read the whole observability chain, the code and the backlog with official or factory-built read-only servers; wave 1 deploys three components (the Zotero and OpenProject connectors and the Grafana server); secrets never enter model context.
 - **Negative**: Vendor-hosted servers are outside the owner's observability chain (ADR-0013 covers factory connectors only); their activity is visible only in each vendor's audit log. Langfuse offers no server-side read-only mode, so its restriction relies on key permissions and the client allow-list. OpenProject data read by the connector reaches Anthropic's cloud through Claude; the read-only account limits what it can see.
 - **Neutral**: The inventory will age quickly; re-checking it is part of each adopting Story.
 
@@ -107,7 +108,7 @@ Disconnect the connector in Claude, revoke its OAuth grant or key, and remove th
 1. OpenProject: no Enterprise add-on, so the factory builds a read-only OpenProject connector.
 2. LLM tracing: Langfuse.
 3. Grafana server: deployed on the cluster, reachable from Claude on the web.
-4. Wave 1 order accepted (GitHub, Grafana, OpenProject, Langfuse); wave 2 planned at the same time.
+4. Wave 1: GitHub, Cloudflare, Zotero, Grafana, OpenProject, Langfuse (Cloudflare and Zotero moved into wave 1 by the owner); wave 2 planned at the same time.
 
 ## References
 
