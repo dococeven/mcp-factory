@@ -32,23 +32,45 @@ A community MCP server is never used, at any step.
 
 | Family | Tool | Decision | Source | Restriction |
 |---|---|---|---|---|
-| Observability | Grafana, with Loki and Prometheus as data sources | **Adopt first** | 3, vendor package `mcp-grafana` (the Grafana Cloud server does not serve a self-managed Grafana) | `--disable-write`; Grafana service account with Viewer role on the data sources needed |
+| Observability | Grafana, with Loki and Prometheus as data sources | **Adopt, wave 1** | 3, vendor package `mcp-grafana`, deployed on the cluster (owner's decision 2026-12-19) so that Claude on the web reaches it; the Grafana Cloud server does not serve a self-managed Grafana | `--disable-write`; Grafana service account with Viewer role on the data sources needed |
 | Observability | Prometheus (direct) | **Not adopted** | only a community server exists | reached through the Grafana server |
 | Observability | Loki (direct) | **Not adopted** | no separate server needed | reached through the Grafana server |
-| Observability | LLM tracing: Langfuse **or** Arize Phoenix | **Adopt one, owner's choice** (recommended: Langfuse) | 2, vendor-built-in | Langfuse: project key, client allow-list of read tools (no server-side read-only mode). Phoenix: beta, code-mode `execute` tool. |
-| Observability | Sentry | **Deferred** until the owner uses Sentry | 1 if Sentry SaaS; self-hosted Sentry is stdio-only | org/project-scoped URL |
+| Observability | LLM tracing: Langfuse | **Adopt, wave 1** (owner's decision 2026-12-19) | 2, vendor-built-in | project key with the narrowest permissions; client allow-list of read tools, because Langfuse has no server-side read-only mode |
+| Observability | LLM tracing: Arize Phoenix | **Not adopted** | — | Langfuse chosen; Phoenix's server is beta and exposes code-mode `execute` |
+| Observability | Sentry | **Wave 2** | 1 if Sentry SaaS; self-hosted Sentry is stdio-only, so not reachable from Claude on the web | org/project-scoped URL |
 | Secrets | 1Password | **No MCP for secret values**, ever | — (1Password itself refuses to expose secrets through MCP) | secrets injected at deploy time by `op` on the owner's side; the Environments MCP (names only, local) may be used by a local coding agent |
-| Secrets/edge | Cloudflare | **Keep** (already used) | 1, vendor-hosted | API token with read permissions only, unless a Story asks for more |
-| Code | GitHub | **Adopt first** | 1, vendor-hosted, GA | `/readonly` path or `X-MCP-Readonly: true`; toolsets limited to repos, issues, pull requests, actions |
+| Secrets/edge | Cloudflare | **Keep** (already used); scope review in wave 2 | 1, vendor-hosted | API token with read permissions only, unless a Story asks for more |
+| Code | GitHub | **Adopt, wave 1** | 1, vendor-hosted, GA | `/readonly` path or `X-MCP-Readonly: true`; toolsets limited to repos, issues, pull requests, actions |
 | Execution | Docker Hub | **Not adopted** | stdio-only vendor package with write tools | — |
-| Execution | Kubernetes | **Deferred** to its own Story | only a community server exists → factory connector if needed | read-only, namespace-scoped, never cluster-admin |
-| Steering | OpenProject | **Adopt, read-only, owner's choice of path** | 2 if the instance has the Enterprise add-on (Professional plan or higher, version ≥ 17.2); otherwise 4, a factory connector over APIv3 | read tools only; state changes stay with the governance tooling (ADR-0011 invariant 3) |
+| Execution | Kubernetes | **Wave 2** | 4, factory connector (only a community server exists) | read-only, namespace-scoped, never cluster-admin; ADR-0015 forbids connector egress to the cluster API, so this connector needs its own ADR |
+| Steering | OpenProject | **Adopt, wave 1, read-only** | 4, factory connector over APIv3 (owner's decision 2026-12-19: the instance has no Enterprise add-on, so the built-in server is unavailable) | read tools only; a dedicated read-only OpenProject account, distinct from the governance tooling's; state changes stay with the governance tooling (ADR-0011 invariant 3) |
 | Steering | Linear | **Not adopted** | — | a second orchestrator contradicts ADR-0011 |
-| Steering | Todoist | **Optional**, personal tasks only | 1, vendor-hosted | never a substitute for OpenProject Stories |
-| Steering | Notion | **Optional**, meeting notes and research only | 1, vendor-hosted | ADRs stay in this repository (ADR-0001) |
-| Steering | Slack | **Deferred** | 1, vendor-hosted, needs a Slack app and admin approval | alerts reach Slack through Grafana alerting, which needs no MCP |
+| Steering | Todoist | **Wave 2**, personal tasks only | 1, vendor-hosted | never a substitute for OpenProject Stories |
+| Steering | Notion | **Wave 2**, meeting notes and research only | 1, vendor-hosted | ADRs stay in this repository (ADR-0001) |
+| Steering | Slack | **Wave 2** | 1, vendor-hosted, needs a Slack app and admin approval | read tools first; alerts reach Slack through Grafana alerting, which needs no MCP |
 
-### 3. Scope of this ADR
+### 3. Adoption plan
+
+Both waves are planned now (owner's decision 2026-12-19); wave 2 starts when wave 1 is deployed and passes its post-deploy smoke. Each line is one Story, or one Epic for a factory connector.
+
+**Wave 1**, in this order:
+
+1. **GitHub**: add the vendor-hosted connector in Claude, read-only path, limited toolsets. Nothing deployed.
+2. **Grafana**: deploy `mcp-grafana` on the cluster, behind authentication, with `--disable-write` and a Viewer service account. Gives Loki and Prometheus as well.
+3. **OpenProject**: new factory Epic, read-only connector over APIv3 (projects, versions, work packages, relations, comments). Design doc under `documentation/connectors/openproject/`.
+4. **Langfuse**: enable its built-in server, scoped key, client allow-list of read tools.
+
+**Wave 2**, order to be confirmed at the end of wave 1:
+
+5. **Kubernetes**: new factory Epic, read-only connector, with its own ADR for the cluster-API egress exception to ADR-0015.
+6. **Sentry**: vendor-hosted connector, if the owner's projects report to Sentry SaaS.
+7. **Slack**: Slack app, then vendor-hosted connector, read tools first.
+8. **Notion** and **Todoist**: vendor-hosted connectors, for notes and personal tasks.
+9. **Cloudflare**: review the existing connector's token against invariant 3.
+
+Zotero stays the factory's first Epic and is not part of either wave. Prometheus and Loki need no Story of their own.
+
+### 4. Scope of this ADR
 
 This ADR decides sources and restrictions. It adds no dependency, deploys nothing and changes no code. Each adoption marked 2, 3 or 4 is its own Story, with plan dossier and committee review, before anything is enabled or deployed.
 
@@ -72,20 +94,20 @@ This ADR decides sources and restrictions. It adds no dependency, deploys nothin
 
 ## Consequences
 
-- **Positive**: Claude can read the whole observability chain, the code and the backlog with official, read-only servers; only two components need deploying (the Grafana server and possibly an OpenProject connector); secrets never enter model context.
-- **Negative**: Vendor-hosted servers are outside the owner's observability chain (ADR-0013 covers factory connectors only); their activity is visible only in each vendor's audit log. Langfuse offers no server-side read-only mode, so its restriction relies on key permissions and the client allow-list. The OpenProject built-in server needs a paid Enterprise add-on.
+- **Positive**: Claude can read the whole observability chain, the code and the backlog with official or factory-built read-only servers; wave 1 deploys only two components (the Grafana server and the OpenProject connector); secrets never enter model context.
+- **Negative**: Vendor-hosted servers are outside the owner's observability chain (ADR-0013 covers factory connectors only); their activity is visible only in each vendor's audit log. Langfuse offers no server-side read-only mode, so its restriction relies on key permissions and the client allow-list. OpenProject data read by the connector reaches Anthropic's cloud through Claude; the read-only account limits what it can see.
 - **Neutral**: The inventory will age quickly; re-checking it is part of each adopting Story.
 
 ## Rollback
 
 Disconnect the connector in Claude, revoke its OAuth grant or key, and remove the deployment if any. A change of policy (for example allowing a vetted community server) is a superseding ADR.
 
-## Open decisions for the owner
+## Owner's decisions (2026-12-19)
 
-1. OpenProject: does the instance have the Enterprise add-on (built-in server), or should the factory build a read-only OpenProject connector?
-2. LLM tracing: Langfuse (recommended: no beta label, prompts and datasets) or Arize Phoenix (beta, code-mode execution)?
-3. Grafana server: reachable from Claude on the web (deployed on the cluster behind auth) or only from local Claude Code sessions (stdio on the owner's machine)?
-4. Order of the adoption Stories. Proposed: GitHub (nothing to deploy), Grafana, OpenProject, then LLM tracing.
+1. OpenProject: no Enterprise add-on, so the factory builds a read-only OpenProject connector.
+2. LLM tracing: Langfuse.
+3. Grafana server: deployed on the cluster, reachable from Claude on the web.
+4. Wave 1 order accepted (GitHub, Grafana, OpenProject, Langfuse); wave 2 planned at the same time.
 
 ## References
 
