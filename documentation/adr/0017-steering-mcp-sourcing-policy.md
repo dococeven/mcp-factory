@@ -19,7 +19,7 @@ The market moved since the factory was designed: most vendors now operate their 
 
 ### 1. Sourcing order
 
-For each tool, the source of its MCP server is chosen in this order, and the first one that exists is used:
+For each tool, the source of its MCP server is chosen in this order. The first source that exists **and serves the owner's instance of the tool** is used; a source that cannot reach that instance (for example the Grafana Cloud server for a self-managed Grafana) does not take precedence:
 
 1. **Vendor-hosted remote server** (operated by the vendor, official endpoint): added in Claude as a connector, with OAuth where offered, and the narrowest read-only scope the vendor provides. Nothing is deployed and nothing enters this repository.
 2. **Vendor-built-in server** (shipped inside a product the owner self-hosts, such as OpenProject or Langfuse): enabled on that product, exposed only on its MCP path, behind the product's own authentication, with a dedicated least-privilege account or key.
@@ -82,8 +82,8 @@ This ADR decides sources and restrictions. It adds no dependency, deploys nothin
 - **Invariant 3**: Every adopted MCP server is configured read-only first, with the narrowest control the vendor offers (read-only path or header, read scope, read-only flag, least-privilege account). A write scope is added only by a Story that asks for it (ADR-0005). Delete tools are excluded by client allow-list where the vendor exposes them (for example OpenProject's `delete_*` tools).
 - **Invariant 4**: OpenProject stays the only orchestrator. An OpenProject MCP server, built-in or built here, is read-only; Story state changes go only through the governance tooling with verdict and evidence (ADR-0011).
 - **Invariant 5**: Nothing in this repository names the owner's instances: no address of OpenProject, Grafana, Langfuse or any other self-hosted product, no account, no key (ADR-0009, ADR-0011). Vendor public endpoints may be cited from vendor documentation.
-- **Invariant 6**: A self-hosted MCP server (sources 2 and 3) is reachable from the internet only on its MCP path, behind authentication, and its deployment follows ADR-0015's isolation invariants.
-- **Invariant 7**: The landscape file is dated; a Story that relies on a row re-checks it against the vendor's documentation and updates the date.
+- **Invariant 6**: A self-hosted MCP server (sources 2 and 3) is reachable from the internet only on its MCP path, and an unauthenticated request to that path is refused; both are checked in the post-deploy smoke of the adopting Story. A source-3 server runs in the namespace dedicated to mcp-factory, under a default-deny NetworkPolicy that admits ingress only from the ingress controller, as non-root with a read-only root filesystem; the adopting Story's runbook checks each of these. If ADR-0015 is accepted, its isolation invariants apply in full and supersede this list.
+- **Invariant 7**: Every row of the landscape file carries its own check date. A Story that relies on a row re-checks it against the vendor's documentation and updates that row's date only.
 
 ## Alternatives rejected
 

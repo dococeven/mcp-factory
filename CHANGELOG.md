@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Framing note ADR-0017 (draft): sourcing order and read-only restrictions for the MCP servers used to steer agentic projects (Grafana with Loki and Prometheus, LLM tracing, GitHub, OpenProject, Cloudflare, 1Password, and others), with a dated vendor landscape in `documentation/design/steering-mcp-landscape.md`. Verified on 19 December 2026 from vendor documentation. ADR numbers 0015 and 0016 are reserved by pending work.
+- Framing note ADR-0017 (draft): sourcing order and read-only restrictions for the MCP servers used to steer agentic projects (Grafana with Loki and Prometheus, LLM tracing, GitHub, OpenProject, Cloudflare, 1Password, and others), with a dated vendor landscape in `documentation/design/steering-mcp-landscape.md`. Verified on 19 December 2026 from vendor documentation; community packages from their own registry pages and repositories. ADR numbers 0015 and 0016 are reserved by pending work.
 - Project reframed as **mcp-factory** (ADR-0014): shared `core/`, one package and one container per connector; Zotero is the first Epic. ADR-0002, 0003 and 0005 generalised to all connectors; Zotero design moved to `documentation/connectors/zotero/design.md`; factory design added.
 - Initial specification, security notes, draft Synology deployment and Claude Code prompts.
 - Verified on 12 December 2026: Zotero Web API search, paging, formats, endpoints, full-text and rate-limit behaviour; Claude custom connector authentication options; Tailscale Funnel requirements; Container Manager's DSM requirement.

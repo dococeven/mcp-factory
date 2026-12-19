@@ -1,6 +1,6 @@
 # Architecture Decision Records — Index
 
-One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next number (current max: 0014 → next 0015), add a row here in the same PR.
+One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next zero-padded number (current max: 0017 → next 0018), add a row here in the same PR. Reserved by pending pull requests, do not reuse: 0015 (cluster deployment), 0016 (documentation site).
 
 Never renumber an existing ADR: code, tests and review instructions cite them by number. A decision that changes is recorded as a new ADR that supersedes the old one.
 
