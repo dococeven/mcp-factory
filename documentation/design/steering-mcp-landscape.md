@@ -69,7 +69,7 @@ Vendor documentation:
 - Phoenix MCP: https://www.arize.com/docs/phoenix/integrations/phoenix-mcp-server
 - 1Password: https://1password.com/blog/where-mcp-fits-and-where-it-doesnt ; https://1password.com/blog/the-1password-environments-mcp-server-is-now-on-cursor-marketplace
 - Cloudflare: https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/
-- GitHub: https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp-in-your-ide/configure-toolsets ; https://github.blog/changelog/2025-09-04-remote-github-mcp-server-is-now-generally-available/
+- GitHub: https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp-in-your-ide/configure-toolsets ; GitHub changelog entry "Remote GitHub MCP Server is now generally available" (2025-09-04)
 - Docker Hub MCP: https://docs.docker.com/docker-hub/mcp-server/
 - OpenProject MCP: https://www.openproject.org/docs/system-admin-guide/integrations/mcp-server/ ; https://www.openproject.org/blog/openproject-17-2-0-release/ ; https://www.openproject.org/blog/openproject-17-8-release/
 - Linear: https://linear.app/docs/mcp
