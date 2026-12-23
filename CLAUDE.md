@@ -33,10 +33,11 @@ make obs-up         # local observability chain (collector, Loki, Grafana)
 make obs-check      # fails unless the chain answers end to end
 
 # Governance (owner's machine; see documentation/process/GOVERNANCE_TOOLING.md)
-make op-create-story CVN_ID=... PARENT=... TITLE="..."
-make op-transition WP=... TO="In progress" VERDICT="..." EVIDENCE="..."
-make committee TYPE=plan_review ARTIFACT=<dossier> QUESTION="..." ISSUE="#n"
-make committee-meeting SESSION=<path printed after <governance>/> WP=...
+make story-create ARGS="..."    # skill create-story
+make story-state ARGS="..."     # skill story-advance
+make committee ARGS="..."       # skill committee-review
+make meeting ARGS="..."         # skill committee-review
+make script-tests               # tests of scripts/ (standard library only)
 ```
 
 The npm scripts behind these targets are created in milestone 1. Keep this section current.
@@ -123,7 +124,7 @@ The owner picks a Story in an open version whose dates cover the current period.
 
 ### 1. Issue
 
-Open (or reuse) the GitHub issue for the Story, created with the Story by `make op-create-story` (skill `create-story`). The title starts with the `cvn_id`. No code without an issue.
+Open (or reuse) the GitHub issue for the Story, created with the Story by the skill `create-story`. The title starts with the `cvn_id`. No code without an issue.
 
 ### 2. Plan
 
@@ -131,7 +132,7 @@ Write a plan dossier from `documentation/templates/TEMPLATE_plan_dossier.md` und
 
 ### 3. Plan review by the expert committee (ADR-0012)
 
-Skill `committee-review` (`make committee TYPE=plan_review ...` then `make committee-meeting ...`). The verdict block of the dossier is filled with verdict, session id, meeting number, blockers and the owner's decision. `REJECTED` blocks implementation until the blockers are addressed or the owner writes a waiver. Then the Story moves `New → Specified`, and `Specified → In progress` when implementation starts (skill `story-advance`).
+Skill `committee-review` (`make committee ARGS="..."` then `make meeting ARGS="..."`). The verdict block of the dossier is filled with verdict, session id, meeting number, blockers and the owner's decision. `REJECTED` blocks implementation until the blockers are addressed or the owner writes a waiver. Then the Story moves `New → Specified`, and `Specified → In progress` when implementation starts (skill `story-advance`).
 
 ### 4. Implementation
 

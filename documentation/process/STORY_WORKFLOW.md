@@ -10,7 +10,7 @@ Applies ADR-0010 and ADR-0011. A Story is the unit of work; an Epic groups Stori
 
 ## States
 
-Eight happy-path states and two escapes. The state is carried by the work package in OpenProject and changed only with `make op-transition` (skill `story-advance`), which records a verdict and evidence.
+Eight happy-path states and two escapes. The state is carried by the work package in OpenProject and changed only with `make story-state` (skill `story-advance`), which records a verdict and evidence.
 
 | # | State | Entered when | Gate to leave | Artefact |
 |---|---|---|---|---|
@@ -37,6 +37,6 @@ Escapes: `On hold` (blocked; reason and unblock condition recorded) and `Rejecte
 
 ## Plan review
 
-The dossier is reviewed by the expert committee (ADR-0012): `make committee TYPE=plan_review ARTIFACT=<dossier> QUESTION="<explicit decisions to validate>" ISSUE="#<n>"`, then `make committee-meeting SESSION=<session file> WP=<n>`. The skill `committee-review` runs both and fills the verdict block. The question must list the decisions to validate; a vague question gives a vague verdict. A session costing more than 2 USD is flagged: tighten the dossier rather than re-running the full panel.
+The dossier is reviewed by the expert committee (ADR-0012): `make committee ARGS="..."`, then `make meeting ARGS="..."`. The skill `committee-review` runs both and fills the verdict block. The question must list the decisions to validate; a vague question gives a vague verdict. A session costing more than 2 USD is flagged: tighten the dossier rather than re-running the full panel.
 
 Wiring, secrets and what may be written in this repository: `documentation/process/GOVERNANCE_TOOLING.md`.

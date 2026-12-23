@@ -1,32 +1,28 @@
 ---
-description: Advance an OpenProject Story to its next workflow state after verifying that the gate is really met, deriving verdict and evidence from the session, and getting the owner's approval. Use when the owner says "advance the story", "move <cvn-id> to <state>" or "close the story". User-invoked; writes to OpenProject.
-argument-hint: "[wp] [--to STATE]"
-arguments: [wp, to]
+name: story-advance
+description: Moves an mcp-factory Story to its next state of STORY_WORKFLOW.md through the governance tooling, after checking the entry criteria. User-invoked only, as /story-advance <STORY-ID> <target state>.
 disable-model-invocation: true
-allowed-tools: Read Bash(make obs-check) Bash(make op-transition *) Bash(make op-transition-dry *) Bash(git status *) Bash(git branch *) Bash(git log *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh run list *) Bash(gh issue view *)
 ---
 
-## Goal
-Move ONE Story to its next state, only after checking the gate of `documentation/process/STORY_WORKFLOW.md`.
+# story-advance
 
-## Gates to verify before proposing a transition
-| To | Evidence required |
-|---|---|
-| `Specified` | Plan dossier with verdict `PASSED` (or owner waiver), session id, meeting number |
-| `In progress` | No other Story in progress; branch created |
-| `Developed` | PR open, `make qa` green |
-| `In testing` | PR squash-merged by the owner, CI green on `main` |
-| `Tested` | Deployed per runbook; `server_started` with the build SHA seen in Grafana; smoke passed (ADR-0013) |
-| `Closed` | GitHub issue closed with validation comment |
+Follows `documentation/process/SKILL_AUTHORING_STANDARD.md`. States and criteria: `documentation/process/STORY_WORKFLOW.md` (main path `New`, `In specification`, `Specified`, `In progress`, `Developed`, `In testing`, `Tested`, `Closed`; escapes `On hold` and `Rejected`, set only on the owner's instruction).
 
 ## Steps
-0. `make obs-check`. If it fails, STOP and report.
-1. Collect the evidence with read-only commands. If a gate is not met, STOP and say what is missing; never transition on intent.
-2. Compose `VERDICT` (one line) and `EVIDENCE` (PR number, commit SHA, session id, `meeting#<n>`; identifiers only).
-3. `make op-transition-dry WP=$wp TO="<state>" VERDICT="..." EVIDENCE="..."`. Show the plan and wait for the owner's explicit approval.
-4. `make op-transition ...` with the same values. Report the result.
 
-## Guardrails
-- One transition per invocation; no state skipping. A non-canonical edge is the owner's to force by hand.
-- Evidence contains no address. Any failing command stops the skill.
-- Closing a version is never done by this skill.
+1. Run `make obs-check`. If it fails, stop and report.
+2. Read the Story's current state through the governance tooling. The target must be a transition allowed by `STORY_WORKFLOW.md`; otherwise stop.
+3. Check the target's entry criteria and gather the evidence:
+   - `In specification`: the branch exists and `make obs-check` passed.
+   - `Specified`: the plan's verdict block shows `PASSED`, or `REJECTED` with a complete owner waiver; the session is logged as a meeting.
+   - `In progress`: no other Story is in `In progress`; the branch exists.
+   - `Developed`: the PR exists with its conventional title and the Story id; `make qa` green.
+   - `In testing`: the PR is squash-merged by the owner (`gh pr view --json state,mergedAt`) and CI is green on `main`.
+   - `Tested`: deployed per the runbook; `server_started` with the build SHA seen in Grafana; post-deploy smoke passed (ADR-0013).
+   - `Closed`: the GitHub issue is closed with a validation comment.
+   - Documentation-only and chore Stories go from `Developed` to `Closed` at merge.
+4. If a criterion fails, stop and say which.
+5. Change the state with `make story-state ARGS="..."` (commands from `.governance.mk`), with the verdict or evidence as identifiers (session id, `meeting#<n>`, PR number, commit SHA). If the tooling is not wired (`event=gov_refused`), ask the owner to change it.
+6. Update the `State` line of `documentation/stories/<STORY-ID>.md` on the Story's branch while it is open, and report the new state.
+
+Never merge, push to `main`, close a version or write a waiver to make a criterion pass.

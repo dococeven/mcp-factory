@@ -6,7 +6,7 @@ Applies ADR-0011 and ADR-0012. This repository is public; the tracker and the re
 
 ```
 this repository (public)                 owner's machine                      private
-┌──────────────────────────┐   make op-* / committee-*   ┌───────────────────────────┐   HTTPS   ┌─────────────┐
+┌──────────────────────────┐   make <capability>         ┌───────────────────────────┐   HTTPS   ┌─────────────┐
 │ identifiers only:        │ ──────────────────────────▶ │ governance checkout        │ ────────▶ │ OpenProject │
 │  Story id, wp#<n>,       │   (.governance.mk, ignored) │  scripts, prompts, .env    │           └─────────────┘
 │  committee session id    │                             │  session records           │ ────────▶ LLM providers
@@ -23,33 +23,69 @@ this repository (public)                 owner's machine                      pr
 | Committee session id (8 hex characters), verdict, blockers | Session JSON files, expert prompts, retrieved knowledge |
 | Meeting number `meeting#<n>` | Links or screenshots of the tracker |
 
-## Local setup (owner, once per machine)
+## Tracker
 
-1. Have a checkout of the private governance repository with its own environment and its own `.env` (the tooling loads `.env` from its own repository root, not from the current directory).
-2. In this repository, create `.governance.mk` (git-ignored) with two lines giving the absolute path of that checkout and of its Python interpreter:
+- Tracker: OpenProject, project **`mcp-factory`** (`OP_PROJECT ?= mcp-factory` in the `Makefile`).
+- Stories belong to Epics, one Epic per connector (ADR-0014); ids `CVN-N<nnn>-E<x>-S<nn>`.
+- Only identifiers appear in this repository: Story ids, `wp#<n>`, `meeting#<n>`, issue numbers.
 
-   ```make
-   GOVERNANCE_HOME := <absolute path of the governance checkout>
-   GOVERNANCE_PYTHON := <absolute path of its python>
-   ```
+## What the tooling must provide
 
-3. Create `.forbidden-strings` (git-ignored), one string per line: the tracker's host name, the collector's and Grafana's host names, the tailnet name, the NAS host name, account identifiers such as the Zotero user ID. Run `make hooks`. The pre-commit hook then refuses any commit that contains one of them.
-4. Never put the tracker's key in this repository's `.env`, in the shell profile, or in GitHub settings.
+The same wiring as the owner's other governed projects: one command per capability, called by `scripts/gov.sh`.
 
-## Make targets
+| Capability | Make target | Used by | Notes |
+|---|---|---|---|
+| Governance observability probe (contract below) | `make obs-check` | every skill, first step | Fails until the tooling meets the contract; that failure blocks the skills (ADR-0013) |
+| Committee run, `plan_review` or `pr_review` | `make committee ARGS="..."` | `/committee-review` | Returns a verdict, an 8-hex session id, blockers and a cost. The session record stays private |
+| Meeting logging of a committee session, linked to the Story | `make meeting ARGS="..."` | `/committee-review` | Returns the meeting number written in the verdict block |
+| Story state change, with verdict and evidence | `make story-state ARGS="..."` | `/story-advance` | States of `STORY_WORKFLOW.md`; refuses a second Story in progress |
+| Story creation under an Epic | `make story-create ARGS="..."` | `/create-story` | Returns the Story id and `wp#<n>` |
 
-All targets fail with a clear message if `.governance.mk` is missing.
+The tooling reads its own tracker credential from its own private location; the credential is never copied into this working tree, never exported in the agent's shell, never printed (ADR-0011).
 
-| Target | Does | Required variables |
-|---|---|---|
-| `make op-create-story` | Creates the Story (tracker + GitHub issue in this repository) | `CVN_ID`, `PARENT`, `TITLE`, optional `BODY_FILE` |
-| `make op-transition` | Moves one Story to a state, with verdict and evidence | `WP`, `TO`, `VERDICT`, `EVIDENCE`, optional `CVN_ID` |
-| `make op-transition-dry` | Same, prints the plan, writes nothing | same |
-| `make committee` | Runs a committee session on a dossier | `ARTIFACT`, `QUESTION`, `TYPE` (`plan_review` or `pr_review`), `ISSUE` |
-| `make committee-meeting` | Logs a session as a closed meeting linked to the Story | `SESSION` (path relative to the governance checkout), `WP` |
-| `make obs-check` | Emits a probe event over OTLP and reads it back from Loki; non-zero exit stops any skill (ADR-0013) | none |
+## Location: `.governance.mk`
 
-Output of these targets is filtered by `scripts/gov.sh`: the governance checkout path is shown as `<governance>`, and any line containing a string listed in `.forbidden-strings` is masked before it reaches the terminal, so that it cannot be copied by the coding agent into a commit, a pull request or an issue.
+The `Makefile` includes an optional, **git-ignored** `.governance.mk` that sets where the tooling lives:
+
+```make
+# .governance.mk — private, never committed
+GOV_DIR := /path/to/the/governance/tooling
+# One command per capability, run from GOV_DIR by scripts/gov.sh
+GOV_OBS_CHECK    := <command>
+GOV_COMMITTEE    := <command>
+GOV_STORY_CREATE := <command>
+GOV_STORY_STATE  := <command>
+GOV_MEETING      := <command>
+```
+
+- Created by the owner on each clone that may run governance targets. `OP_PROJECT` is exported to every command: a command must not hard-code another project.
+- Without it, governance targets and `make obs-check` refuse loudly. `scripts/gov.sh` refuses with `event=gov_refused capability=<name> reason=<no_governance_mk|governance_dir_missing|capability_not_configured>`.
+- Never print, commit or quote its value; refer to it as `$(GOV_DIR)`.
+- Output of every capability but the probe goes through `scripts/gov.sh`'s filter: the tooling's location is shown as `<governance>`, and any line containing a string of the git-ignored `.forbidden-strings` is masked. The probe passes on only `event=` lines.
+
+Also, once per machine: create `.forbidden-strings` (git-ignored), one string per line (the tracker's, collector's and Grafana's host names, the tailnet name, account identifiers), and run `make hooks`. Never put the tracker's key in this repository's `.env`, the shell profile or GitHub settings.
+
+## Probe contract of `make obs-check`
+
+`make obs-check` runs `scripts/gov.sh obs-check`, which runs `scripts/gov_probe.py` around the command `GOV_OBS_CHECK`:
+
+1. `gov_probe.py` generates the `probe_id` (a random UUID) and calls `GOV_OBS_CHECK [ARGS] --probe-id <uuid>` from `GOV_DIR`, under an outer timeout of 75 s (`GOV_OBS_TIMEOUT`).
+2. The command emits one synthetic `governance_probe` event carrying that `probe_id` through the collector, with a governance service name, never `mcp-<connector>`: a probe is never counted as a connector's event (ADR-0013).
+3. The command queries Loki for that `probe_id` until found or until its own timeout of 60 s.
+4. It exits 0 and prints `event=governance_probe result=found probe_id=<the same uuid>` only when the event was read back. Otherwise it exits non-zero.
+
+`gov_probe.py` accepts success only with exit 0 **and** that exact line with the id it generated. A different id, a stale success line, a non-zero exit or a hung command is refused with `event=gov_refused capability=obs-check reason=<reason>`. There is no default success. Tests: `make script-tests`.
+
+## Manual fallback
+
+When `.governance.mk` is absent or a capability refuses:
+
+1. The owner creates the Story in the tracker and gives the agent its id and `wp#<n>`.
+2. The owner or the agent opens the GitHub issue, titled with the Story id.
+3. Committee reviews run from the owner's governance checkout; the owner gives the agent the session id and meeting number.
+4. State changes are made by the owner in the tracker.
+
+Once every capability is configured, `/create-story`, `/story-advance` and `/committee-review` replace these manual steps.
 
 ## Rules for the coding agent
 
@@ -79,10 +115,4 @@ The tracker's address is not a strong secret: a public host name can be found by
 
 ## What the governance repository must provide
 
-Tracked as Stories in the governance repository, not here.
-
-- Tracker project and Kubernetes namespace passed as parameters (already the case).
-- Committee project context selectable per project, with an mcp-factory context, and a security expert on the panel.
-- `create_story.py` accepting this repository through `--gh-repo` (already the case).
-- `obs_check.py`: end-to-end probe of the observability chain for a given service name, exit code non-zero on any break. Until it exists, `make obs-check` fails and the skills stop: this is the intended behaviour of ADR-0013 and the first thing to deliver.
-- An OTLP entry point reachable from the deployment machine, with authentication, and the collector rule that promotes `event` and the service name to Loki labels.
+Tracked as Stories in the governance repository, not here: the five capabilities above, each runnable with `OP_PROJECT=mcp-factory`, and an OTLP entry point with authentication reachable from the owner's machine, where the probe runs.
