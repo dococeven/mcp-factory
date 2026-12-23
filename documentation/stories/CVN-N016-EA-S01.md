@@ -14,7 +14,7 @@ First Story of the Epic (`documentation/epics/zotero-epic-seed.md`, Story 1). Th
 
 - [ ] Node.js LTS version chosen from the official release schedule, pinned in `.nvmrc`, with the date checked
 - [ ] MCP TypeScript SDK and OpenTelemetry package versions proposed from their official documentation, with links and exact versions (installed only when a later Story needs them, ADR-0006 invariant 5)
-- [ ] Minimal dev toolchain (TypeScript strict, ESLint, Prettier, test runner) pinned to exact versions, lockfile committed (ADR-0006 invariants 1–2)
+- [ ] Minimal dev toolchain (TypeScript 7 strict, oxlint, Prettier, Vitest) pinned to exact versions, lockfile committed (ADR-0006 invariants 1–2)
 - [ ] One npm script behind each Makefile target: `format`, `lint`, `typecheck`, `test:unit`, `test:integration`, `test:cov`, `dev:fake`
 - [ ] `.nvmrc` and the devcontainer image tag pinned by version
 - [ ] `make qa` and CI green on the empty project
@@ -30,5 +30,7 @@ First Story of the Epic (`documentation/epics/zotero-epic-seed.md`, Story 1). Th
 Dev dependencies only, each justified in the PR's `## Dependencies` section (ADR-0006 invariant 6).
 
 ## 6. PRs
+
+Plan: `documentation/reviews/2026-12-23-CVN-N016-EA-S01-repository-bootstrap-plan.md` (PASSED, session `66f4efb3`).
 
 ## 7. Closure

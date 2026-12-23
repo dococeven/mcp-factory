@@ -1,10 +1,15 @@
 {
   "name": "mcp-factory",
-  "image": "mcr.microsoft.com/devcontainers/typescript-node:REPLACE_IN_S01",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:5.2.7-26-bookworm",
   "postCreateCommand": "pipx install pre-commit && pre-commit install && (test -f package-lock.json && npm ci --ignore-scripts || true)",
   "customizations": {
     "vscode": {
-      "extensions": ["anthropic.claude-code", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "editorconfig.editorconfig"]
+      "extensions": [
+        "anthropic.claude-code",
+        "oxc.oxc-vscode",
+        "esbenp.prettier-vscode",
+        "editorconfig.editorconfig"
+      ]
     }
   }
 }

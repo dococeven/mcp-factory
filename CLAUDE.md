@@ -10,7 +10,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Node environment
 
-- Node.js version pinned in `.nvmrc`; use it for ALL commands (`node`, `npm`, `npx`).
+- Node.js version pinned in `.nvmrc` (26.15.1); use it for ALL commands (`node`, `npm`, `npx`). Node runs `.ts` files directly (type stripping): no build step, no TypeScript runner; `erasableSyntaxOnly` makes `tsc` reject enums, namespaces and parameter properties.
+- Toolchain: TypeScript 7 (`tsc --noEmit`), oxlint with type-aware rules (`.oxlintrc.json`, which also enforces ADR-0008 `no-console` and the ADR-0014 import boundaries), Prettier, Vitest. Import `core` from a connector as `#core/...`.
 - Install with `npm ci` only. Never `npm install <pkg>` without an approved plan (ADR-0006).
 - TypeScript strict mode, ES modules. Imports are relative or via the path aliases declared in `tsconfig.json`; no deep imports into `node_modules` internals.
 
@@ -21,7 +22,7 @@ All routine actions go through the Makefile so that local runs and CI use the sa
 ```bash
 make install        # npm ci
 make format         # Prettier (write)
-make lint           # ESLint + Prettier check (CI-exact flags)
+make lint           # oxlint (type-aware) + Prettier check (CI-exact flags)
 make typecheck      # tsc --noEmit
 make test-unit      # fast unit tests, mocked upstreams, no network
 make test-cov       # unit tests with coverage
@@ -40,7 +41,7 @@ make meeting ARGS="..."         # skill committee-review
 make script-tests               # tests of scripts/ (standard library only)
 ```
 
-The npm scripts behind these targets are created in milestone 1. Keep this section current.
+Keep this section current. `make run-local` refuses (exit 2) until the first connector exists (S03); `make test-integration` passes with no tests until S05.
 
 ### Test tiers
 

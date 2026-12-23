@@ -1,0 +1,108 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "ignorePatterns": ["coverage/**", "node_modules/**"],
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-return": "error"
+  },
+  "overrides": [
+    {
+      "files": ["core/**", "connectors/**"],
+      "rules": {
+        "no-console": "error"
+      }
+    },
+    {
+      "files": ["core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/connectors/**", "connectors/**"],
+                "message": "core/ never imports from connectors/ (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/src/*.ts", "connectors/*/tests/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/src/*/*.ts", "connectors/*/tests/*/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/src/*/*/*.ts", "connectors/*/tests/*/*/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
