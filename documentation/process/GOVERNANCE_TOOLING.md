@@ -47,9 +47,29 @@ All targets fail with a clear message if `.governance.mk` is missing.
 | `make op-transition-dry` | Same, prints the plan, writes nothing | same |
 | `make committee` | Runs a committee session on a dossier | `ARTIFACT`, `QUESTION`, `TYPE` (`plan_review` or `pr_review`), `ISSUE` |
 | `make committee-meeting` | Logs a session as a closed meeting linked to the Story | `SESSION` (path relative to the governance checkout), `WP` |
-| `make obs-check` | Emits a probe event over OTLP and reads it back from Loki; non-zero exit stops any skill (ADR-0013) | none |
+| `make obs-check` | Emits a probe event over OTLP and reads it back from Loki **through Grafana**; non-zero exit stops any skill (ADR-0013) | none (optional `CONNECTOR`, default `factory`) |
 
 Output of these targets is filtered by `scripts/gov.sh`: the governance checkout path is shown as `<governance>`, and any line containing a string listed in `.forbidden-strings` is masked before it reaches the terminal, so that it cannot be copied by the coding agent into a commit, a pull request or an issue.
+
+### `make obs-check` exit codes
+
+The probe emits exactly one `event=obs_check_passed` or `event=obs_check_failed` line and exits. Each break in the chain gets its own code, so a skill that stops says *where* the chain is broken rather than only that it is:
+
+| Code | `stage=` | Meaning |
+|---|---|---|
+| 0 | — | Exported, and found in Loki through Grafana **by its labels** |
+| 1 | — | Unexpected error, reported without a traceback |
+| 2 | — | Usage or configuration error; the offending variable is named, never its value |
+| 3 | `export` | Export to the collector failed (refused, timed out, TLS) |
+| 4 | `read` | Grafana or Loki could not be queried (unreachable, 401/403, data source missing) |
+| 5 | `labels` | Found, but only by content: the collector no longer promotes `event` and the service name (ADR-0013 invariant 6) |
+| 6 | `delivery` | Exported, never found within the timeout |
+
+Codes 5 and 6 are deliberately distinct: the probe runs one content-only query before giving up, so a broken label-promotion rule is not reported as a lost event.
+
+There is no `--skip`, `--force`, `--dry-run` or warn-only mode: ADR-0013 admits no run without the chain, and ADR-0007 admits no silent fallback.
+
+No output of the probe contains an address, a credential, a data source UID or a traceback. The `gov.sh` masking described above is a second line of defence, not the first.
 
 ## Rules for the coding agent
 
@@ -84,5 +104,5 @@ Tracked as Stories in the governance repository, not here.
 - Tracker project and Kubernetes namespace passed as parameters (already the case).
 - Committee project context selectable per project, with an mcp-factory context, and a security expert on the panel.
 - `create_story.py` accepting this repository through `--gh-repo` (already the case).
-- `obs_check.py`: end-to-end probe of the observability chain for a given service name, exit code non-zero on any break. Until it exists, `make obs-check` fails and the skills stop: this is the intended behaviour of ADR-0013 and the first thing to deliver.
-- An OTLP entry point reachable from the deployment machine, with authentication, and the collector rule that promotes `event` and the service name to Loki labels.
+- `obs_check.py`: end-to-end probe of the observability chain for a given service name, exit code non-zero on any break. **Delivered** — `make obs-check` runs it, and its codes are in the table above. It exits 2 until the governance checkout's own `.env` carries the OTLP and Grafana settings it reads, so the skills still stop: that is the intended behaviour of ADR-0013, now for want of configuration rather than for want of the script.
+- An OTLP entry point with authentication, and the collector rule that promotes `event` and the service name to Loki labels. It must be reachable from the deployment machine **and from the owner's machine**, which is where the probe runs; an in-cluster-only address leaves `make obs-check` unable to pass. This is what now blocks the target.
