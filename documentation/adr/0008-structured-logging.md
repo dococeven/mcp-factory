@@ -8,7 +8,7 @@
 
 ## Context
 
-Logs are the only way to understand what the server did on the NAS, and they must be safe to paste into a public issue.
+Logs are the only way to understand what a connector did in production, and they must be safe to paste into a public issue.
 
 ## Decision
 

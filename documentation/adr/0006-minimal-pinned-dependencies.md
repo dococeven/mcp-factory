@@ -26,7 +26,7 @@ Dependencies are kept to the minimum, pinned to exact versions with a committed 
 ## Alternatives rejected
 
 - **Version ranges with automatic updates**: silent drift and exposure to compromised releases.
-- **Publishing an image to a registry**: creates a release pipeline to protect; the image is built on the deployment machine instead.
+- **Publishing an image to a registry**: creates a release pipeline to protect; the image is built on the deployment machine instead. Amended by ADR-0015 for the cluster target: the owner pushes the image to a private registry, outside this repository; the invariants below are unchanged.
 
 ## Consequences
 

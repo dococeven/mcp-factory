@@ -1,4 +1,6 @@
-# Deployment on a Synology NAS
+# Fallback target: deployment on a Synology NAS
+
+> Not the current deployment target. ADR-0015 places connectors on the Kubernetes cluster; this page is kept as the description of the fallback (ADR-0003, superseded). It was never validated.
 
 Status: **draft, not yet validated on a real machine.** Each step below must be confirmed during milestones 3 and 4, and this file corrected as you go.
 
