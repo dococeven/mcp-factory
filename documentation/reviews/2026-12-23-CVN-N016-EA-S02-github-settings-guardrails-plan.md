@@ -130,8 +130,8 @@ ADR-0006: no dependency, Actions stay pinned; the script uses bash and git only.
 
 ## Verdict
 
-**Verdict**: `PASSED | REJECTED` · **Date**: YYYY-MM-DD · **Committee session**: `<8 hex>` · **Meeting**: `meeting#<n>`
+**Verdict**: `PASSED` · **Date**: 2026-12-24 · **Committee session**: `ea22fbe1` · **Meeting**: None
 
-**Blockers**:
+**Blockers**: None.
 
-**Owner decision**: <accepted / waiver with reasons>
+**Owner decision**: accepted. `ea22fbe1` is the id of the owner's independent manual review of revision 5, following automated committee sessions `69fbb62f` and `38509287`; it is not recorded in the automated committee system, and no meeting was held. Two corrections are applied at implementation, with no new revision: M1, test 4 expects `core/authx/x` to be code (G3) but not sensitive (G5), and `deployment/x` neither; M2, GitHub does not guarantee that concurrent runs finish in event order, so §3.b and check 22 check the final result against the current PR body, and the owner makes a last explicit body edit and waits for its run before merging when in doubt.
