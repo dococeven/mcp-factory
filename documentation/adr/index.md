@@ -1,6 +1,6 @@
 # Architecture Decision Records — Index
 
-One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next number (current max: 0015 → next 0016), add a row here in the same PR.
+One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next zero-padded number (current max: 0017 → next 0018), add a row here in the same PR. Reserved by a pending pull request, do not reuse: 0016 (documentation site).
 
 Never renumber an existing ADR: code, tests and review instructions cite them by number. A decision that changes is recorded as a new ADR that supersedes the old one.
 
@@ -21,3 +21,4 @@ Never renumber an existing ADR: code, tests and review instructions cite them by
 | 0013 | The full observability chain is mandatory: no run without it | active | [`0013-observability-chain-fail-closed.md`](0013-observability-chain-fail-closed.md) |
 | 0014 | A factory: one shared core, one package and one container per connector | active | [`0014-factory-core-and-connectors.md`](0014-factory-core-and-connectors.md) |
 | 0015 | Connectors run on the owner's Kubernetes cluster, in an isolated namespace | active | [`0015-cluster-deployment-isolated-namespace.md`](0015-cluster-deployment-isolated-namespace.md) |
+| 0017 | Which MCP servers steer the owner's agentic projects, and where each one comes from | draft | [`0017-steering-mcp-sourcing-policy.md`](0017-steering-mcp-sourcing-policy.md) |
