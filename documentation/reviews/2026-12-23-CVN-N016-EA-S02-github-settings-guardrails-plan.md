@@ -37,7 +37,7 @@ Already in place: squash-only merges with head branches deleted; a `main` rulese
 
 ## 4. ADR check
 
-ADR-0006: no dependency, Actions stay pinned. ADR-0009/0011: no address; the verification prints settings only. ADR-0010: required checks make the process enforceable. ADR-0012: this PR changes `.github/workflows/`, so it needs a committee `pr_review`; the session stays private, hence the owner check. ADR-0015: `deploy/` becomes sensitive; ADR-0015 is not yet on `main` (open PR #11), so this PR is merged after #11. No new ADR.
+ADR-0006: no dependency, Actions stay pinned. ADR-0009/0011: no address; the verification prints settings only. ADR-0010: required checks make the process enforceable. ADR-0012: this PR changes `.github/workflows/`, so it needs a committee `pr_review`; the session stays private, hence the owner check. ADR-0015 (on `main` since PR #11): `deploy/` becomes sensitive. No new ADR.
 
 ## 5. Test plan
 
