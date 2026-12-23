@@ -1,6 +1,6 @@
 # GitHub settings, CodeRabbit, governance wiring, observability probe passing
 
-**story_id**: `CVN-N016-EA-S02` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#278` · **Issue**: #4 · **State**: In progress · **Size**: `S`
+**story_id**: `CVN-N016-EA-S02` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#278` · **Issue**: #4 · **State**: Developed · **Size**: `S`
 
 ## 1. User story
 
