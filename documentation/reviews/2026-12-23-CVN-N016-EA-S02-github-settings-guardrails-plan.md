@@ -1,14 +1,14 @@
 # Plan — CVN-N016-EA-S02 — GitHub settings, CodeRabbit, governance wiring, observability probe passing
 
-**Story**: `CVN-N016-EA-S02` · **wp**: `wp#278` · **Issue**: #4 · **Date**: 2026-12-24 · **Revision**: 4
+**Story**: `CVN-N016-EA-S02` · **wp**: `wp#278` · **Issue**: #4 · **Date**: 2026-12-24 · **Revision**: 5
 
-**Previous reviews**: R1 session `b3d6904d` `REJECTED` (B1 → §3.f, B2 → §2 trigger and checks 26–28, M1 → §3.a, M2 → §5, M3 → §6); R3 session `69fbb62f` `REJECTED`, `meeting#276`: B1 reviewed commit → §3.d; B2 tests → §5; B3 bypass mechanics → §3.e; B4 sequencing → §3.g; B5 code not in the dossier → §3.b and §3.c.
+**Previous reviews**: R1 session `b3d6904d` `REJECTED`; R3 session `69fbb62f` `REJECTED`, `meeting#276`; R4 session `38509287` `REJECTED`, `meeting#277`. R5 is a simplification decided by the owner after R4: the reviewed-diff equivalence (`patch-id`, merge-base, sensitive pathspec) is replaced by exact equality with the reviewed head (§3.d; R4 B1, B4, B5); CI calls the guardrails tests directly, not through `make` (§3.b; R4 B2); aggregation, waiver and kill switch are decided in the script (§3.e; R4 B3); G3 dossier selection is specified by behaviour and tests, its code is reviewed in the PR (§3.c; R4 B6); the order of settings and checks is corrected (§3.g).
 
 ## 1. Goal and scope
 
 mcp-factory, a public repository of self-hosted MCP connectors, relies (ADR-0010) on the `guardrails` job (G1–G6), CI (`qa`, `repo-hygiene`), CodeRabbit and the owner's private governance tooling behind `make`.
 
-**Delivers**: the remaining repository settings and their verification; the G3 and G5 logic moved into a tested script, with `deploy/`, a strict verdict check and a machine-checked reviewed commit; defined bypass mechanics; the owner's audited merge check; the governance documentation matching the wiring in place. **Out of scope**: the chores in PRs #12, #15, #16; any code in `core/` or `connectors/`.
+**Delivers**: the remaining repository settings and their verification; the G3 and G5 logic moved into a tested script, with `deploy/`, a strict verdict check and an exact reviewed-commit check; defined bypass mechanics; the owner's audited merge check; the governance documentation matching the wiring in place. **Out of scope**: the chores in PRs #12, #15, #16; any code in `core/` or `connectors/`.
 
 ## 2. Current state (read on 2026-12-24 with `gh api`)
 
@@ -25,123 +25,112 @@ grep -qE '^(core/(auth|config|observability|server|http)/|Dockerfile|compose.*\.
 printf '%s' "$PR_BODY" | grep -qiE 'Committee session.*[0-9a-f]{8}'   # any 8 hex later on the line
 ```
 
-The kill switch is a job-level `if: ${{ vars.GUARDRAILS_KILL_SWITCH != '1' }}`: the job is then skipped, and GitHub counts a skipped required check as passed, silently. Draft PR #13 (never reviewed) adds `deploy/` and a stricter G3; this Story absorbs it and replaces its code with §3.c.
+The kill switch is a job-level `if: ${{ vars.GUARDRAILS_KILL_SWITCH != '1' }}`: the job is then skipped, and GitHub counts a skipped required check as passed, silently. Draft PR #13 (never reviewed) adds `deploy/` and a stricter G3; this Story absorbs it (§3.c).
 
 ## 3. Approach
 
 **a. Settings (owner, GitHub UI)**: `protect-main` requires the status checks `qa`, `repo-hygiene` and `guardrails`, source GitHub Actions, "require branches to be up to date" on, bypass list empty. Enable private vulnerability reporting.
 
-**b. Workflow**: one job `guardrails`, no job-level `if:`; `concurrency: guardrails-<PR number>`, `cancel-in-progress: true`, so the last body edit wins. The steps call `scripts/guardrails/check.sh <guard>`; G1, G2, G4 and G6 move into the script unchanged. Trigger stays `pull_request` (no `pull_request_target`: PR code never runs with base-repository rights). A manual re-run replays the old event payload, so the documented way to re-check is to edit the body.
+**b. Workflows**:
 
-**c. `scripts/guardrails/check.sh`** (bash, `set -euo pipefail`), the single source of the path lists:
+- `guardrails`: one job, no job-level `if:`; `concurrency: guardrails-<PR number>`, `cancel-in-progress: true`, so the last body edit wins. Trigger stays `pull_request` (no `pull_request_target`: PR code never runs with base-repository rights). The workflow only supplies inputs and calls `scripts/guardrails/check.sh`: checkout pinned by SHA with `fetch-depth: 0` and `persist-credentials: false`; `env:` sets `BASE_SHA` and `HEAD_SHA` from `github.event.pull_request.base.sha` and `.head.sha`, the title, body and labels from the same event, and `KILL_SWITCH` from `vars.GUARDRAILS_KILL_SWITCH`. A manual re-run replays the old event payload; the documented way to re-check is to edit the body.
+- `repo-hygiene` (CI) gains a step `python3 scripts/tests/test_guardrails.py`, called directly so that the `Makefile` stays out of the chain of trust; `make script-tests` remains for local use.
 
-- Changed files: `git diff --name-only --no-renames "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA"`, so a rename lists both paths and a deletion is listed.
+**c. `scripts/guardrails/check.sh`** (bash, `set -euo pipefail`; G1, G2, G4, G6 move in unchanged), the single source of the path lists:
+
+- Changed files: `git diff --name-only --no-renames "$BASE_SHA"..."$HEAD_SHA"` (three dots: the PR's own changes); a rename lists both paths, a deletion is listed.
 - `CODE_PATHS` (G3): `core/`, `connectors/`, `templates/`, `deploy/`, `Dockerfile`, `compose*.yml|yaml`, `.github/`, `scripts/guardrails/`, `scripts/tests/test_guardrails.py`.
-- `SENSITIVE_PATHS` (G5): `core/{auth,config,observability,server,http}/`, `deploy/`, `Dockerfile`, `compose*`, `.github/`, `scripts/guardrails/`, `scripts/tests/test_guardrails.py`. `.github/` covers the workflows, the PR template and any future CODEOWNERS. Not included: `Makefile` and `.pre-commit-config.yaml` (they change how checks run, but `qa` output shows any weakening; reconsidered if one of them gains a gate) and `.governance.mk` (git-ignored, never in a PR). Patterns are anchored at `^` and end with `/` for folders, so `deployment/` or `core/authx/` do not match.
-- G3: a dossier counts only if one line matches `^\*\*Verdict\*\*: (`PASSED`|PASSED)( |$)` and, on that line, `\*\*Committee session\*\*: `?[0-9a-f]{8}`?( |$)`. Lines inside HTML comments or fenced code blocks are stripped first; more than one `**Verdict**:` line fails.
-- G5: comments and code blocks stripped; exactly one line must match `^(\*\*)?Committee session(\*\*)?: `?([0-9a-f]{8})`? \(reviewed at ([0-9a-f]{40})\)$`; then §3.d.
+- `SENSITIVE_PATHS` (G5): `core/{auth,config,observability,server,http}/`, `deploy/`, `Dockerfile`, `compose*`, `.github/`, `scripts/guardrails/`, `scripts/tests/test_guardrails.py`. Patterns are anchored at `^` and folders end with `/`, so `deployment/` or `core/authx/` do not match.
+- **G3, by behaviour**: it resolves exactly one plan dossier for the PR's Story (`documentation/reviews/*-<story id>-*-plan.md`, in the diff or named in the body). Missing, ambiguous or other-Story dossiers fail. The dossier passes only if its single `**Verdict**:` line reads `PASSED` and carries `**Committee session**: <8 lower-case hex>` on the same line. Markers inside HTML comments or fenced code blocks do not count. The implementation and its negative tests are reviewed in the PR.
+- **G5**: exactly one body line, outside comments and code blocks, of the form `Committee session: <8 lower-case hex> (reviewed at <40 hex>)`, label plain or bold; then §3.d.
 
-**d. Reviewed commit (replaces R3's two rules with one)**: *the committee's review covers the PR's sensitive-path diff at the reviewed commit; the PR may merge only while that diff is unchanged.* G5 checks it: the reviewed SHA must be an ancestor of `HEAD_SHA` (a rebase or force push makes it unreachable → fail), and
+**d. Reviewed commit**: *a committee review is valid only for the exact PR head commit reviewed. Any later commit, including a merge from `main`, requires a new review. Editing the PR body does not invalidate the review.* G5 checks it:
 
 ```bash
-d() { git diff "$(git merge-base "$BASE_SHA" "$1")" "$1" -- $SENSITIVE_PATHSPEC | git patch-id --stable; }
-[ "$(d "$REVIEWED")" = "$(d "$HEAD_SHA")" ]
+[ "$REVIEWED_SHA" = "$HEAD_SHA" ] || { echo "::error::G5 - committee review is stale (reviewed $REVIEWED_SHA, head $HEAD_SHA)"; exit 1; }
 ```
 
-A merge from `main` that does not touch the PR's sensitive hunks keeps the same patch id; an "evil merge", a later commit to a sensitive path, or a `main` change to the same hunks' context changes it and fails G5 until a new review. G5 still checks form, not the private session's existence or verdict (ADR-0012); that is the owner's check. The PR template and `STORY_WORKFLOW.md` state the rule once, in these words, and drop "any later implementation change invalidates the review".
+The `pr_review` dossier is committed before the review; its verdict is then recorded in the PR body only, with no new commit (the `committee-review` skill, step 6, is adjusted accordingly). G5 checks form and freshness, not the private session's existence or verdict (ADR-0012): that stays the owner's check. The PR template and `STORY_WORKFLOW.md` state this rule in these words.
 
-**e. Bypass mechanics**:
+**e. Decisions in the script**: the aggregate decision, the waiver validation and the kill-switch handling live in `check.sh` and are exercised directly by the committed tests; the workflow does not decide.
 
-- **Kill switch**: repository variable `GUARDRAILS_KILL_SWITCH=1`, set in Settings → Variables (admin only; never read from the PR). The first step reads it; if set, every guard is skipped *inside* the job, which passes with `::warning::guardrails disabled by kill switch` and a job-summary line. Used only as break-glass (§6); unset after the merge it was needed for.
-- **Waiver**: label `guardrails-waiver` plus a non-empty `## Waiver` section with the reason; the aggregate passes with `::warning::` and a job-summary line naming the failed guards. G6 is never waived. `labeled`/`unlabeled` already trigger a run.
-- Only the owner can set either (sole collaborator; variables need admin). "Verify" asserts it.
-- Wording: the ruleset has **no bypass actor**; these two are gate-level exemptions, visible in the run, and covered by the owner check.
+- **Kill switch**: repository variable `GUARDRAILS_KILL_SWITCH=1` (Settings → Variables, admin only, never read from the PR). If set, the guards are skipped inside the job, which passes with `::warning::guardrails disabled by kill switch` and a job-summary line. Break-glass only (§6); unset after use.
+- **Waiver**: label `guardrails-waiver` plus a non-empty `## Waiver` section; the job passes with `::warning::` and a summary line naming the failed guards. G6 is never waived. `labeled`/`unlabeled` already trigger a run.
+- Only the owner can set either (sole collaborator; variables need admin); "Verify" asserts it. The ruleset has **no bypass actor**; these two are gate-level exemptions, visible in the run and covered by the owner check.
 
-**f. Owner check, auditable**: before merging a PR that touches a sensitive path, the owner posts a PR comment `Owner check: session <8 hex>, Story <id>, verdict PASSED, reviewed at <sha>, guardrails diff read line by line` (the last item when `.github/` or `scripts/guardrails/` changed), and the squash commit message keeps the `Committee session` line. GitHub forbids approving one's own PR, so a CODEOWNERS approval cannot replace this in a one-person repository. `GITHUB_SETUP.md` and `STORY_WORKFLOW.md` describe G5 as "enforced form, machine-checked reviewed commit, owner attestation".
+**f. Owner check** (unchanged in substance): before merging a sensitive PR, the owner verifies that the session exists, belongs to the same Story and has an accepted verdict, and posts a PR comment `Owner check: session <8 hex>, Story <id>, verdict PASSED, reviewed at <sha>` (plus "guardrails diff read line by line" when `.github/` or `scripts/guardrails/` changed). The squash commit message keeps the `Committee session` line. A CODEOWNERS approval cannot replace this: GitHub forbids approving one's own PR.
 
 **g. Order**:
 
-1. Open this PR; checks 1–25 run in CI and checks 26–33 on the PR (§5).
-2. The owner exports the current ruleset JSON (rollback baseline, attached to the PR), then applies §3.a; the check names already exist from step 1.
-3. Check 31 (merge blocked) and "Verify" are recorded on this PR.
-4. Committee `pr_review`, owner check, merge.
-5. Open PRs #12, #15, #16 then need a merge from `main` and a green `guardrails`; #13 is closed as absorbed.
+1. Local and CI tests: tests 1–18 (§5) pass in `repo-hygiene` on this PR.
+2. The owner exports the current ruleset JSON (rollback baseline, attached to the PR) and applies §3.a.
+3. Protection and G5 checks 19–23 on this PR, with a session id marked as test data in the body, removed afterwards.
+4. Committee `pr_review` of the final head; verdict and reviewed SHA in the body.
+5. Owner check, merge. Open PRs #12, #15, #16 then need a merge from `main` and a green `guardrails`.
 
-**h. Documentation**: `GITHUB_SETUP.md` (settings, path lists by reference to the script, "Verify" section); `GOVERNANCE_TOOLING.md` (`make obs-check` needs the port-forward to the cluster's OTLP collector on port 4318, otherwise `stage=export`; the probe's service name in `.governance.mk` is `mcp-factory-governance`); `STORY_WORKFLOW.md`, PR template; `CLAUDE.md` step 8 (paths by reference to the script); `CHANGELOG.md`. Close #14 and #18, superseded by `make story-create` and by PR #19.
+**h. Documentation**: `GITHUB_SETUP.md` (settings, path lists by reference to the script, "Verify", break-glass); `GOVERNANCE_TOOLING.md` (`make obs-check` needs the port-forward to the cluster's OTLP collector on port 4318, otherwise `stage=export`; the probe's service name in `.governance.mk` is `mcp-factory-governance`); `STORY_WORKFLOW.md`, PR template, `committee-review` skill step 6; `CLAUDE.md` step 8 (paths by reference to the script); `CHANGELOG.md`. Close #13 (absorbed), #14 and #18 (superseded by `make story-create` and PR #19).
 
 ## 4. ADR check
 
-ADR-0006: no dependency, Actions stay pinned; the script uses bash and git only. ADR-0009/0011: no address; "Verify" prints settings only. ADR-0010: required checks make the process enforceable. ADR-0012: this PR changes `.github/` and the gate itself, so it needs a committee `pr_review`, and G5 applies to it. ADR-0015 (on `main` since PR #11): `deploy/` becomes sensitive. No new ADR.
+ADR-0006: no dependency, Actions stay pinned; the script uses bash and git only. ADR-0009/0011: no address; "Verify" prints settings only. ADR-0010: required checks make the process enforceable. ADR-0012: this PR changes `.github/` and the gate itself, so it needs a committee `pr_review`, and G5 applies to it. ADR-0015 (on `main` since PR #11): `deploy/` becomes sensitive. No new ADR, dependency or review mechanism.
 
 ## 5. Test plan
 
-**Committed harness**: `scripts/tests/test_guardrails.py` (standard library) builds a temporary git repository per case, runs `check.sh` with the case's env, and asserts the exit code. `make script-tests` runs it; the `repo-hygiene` job gains a `make script-tests` step, so the same cases block every PR.
+**Committed harness** `scripts/tests/test_guardrails.py` (standard library): one temporary git repository per case, runs `check.sh` with the case's env, asserts the exit code and, for exemptions, the warning. Variants (case, length, plain or bold) are parameterised within a row.
 
 | # | Case | Expected |
 |---|---|---|
-| 1 | docs-only change, no dossier, no session | G3, G5 pass |
+| 1 | docs-only change, no dossier, no session | pass |
 | 2 | change under `deploy/`, no dossier | G3 fails |
-| 3 | rename out of `deploy/`; deletion of a `deploy/` file | G3, G5 apply |
-| 4 | `deployment/x`, `core/authx/x` | not sensitive |
-| 5 | dossier `PASSED` + `**Committee session**: \`66f4efb3\`` | G3 passes |
-| 6 | template line `PASSED \| REJECTED` with a real id | G3 fails |
-| 7 | `PASSED` without id; `REJECTED` or `NOT PASSED` with id | G3 fails |
-| 8 | G3 id upper-case; 7 hex; 9 hex | G3 fails |
-| 9 | `PASSED` and id on different lines; two verdict lines | G3 fails |
-| 10 | verdict line inside an HTML comment or code block | G3 fails |
-| 11 | sensitive change, body without session | G5 fails |
-| 12 | plain and bold label, valid id and reviewed SHA = HEAD | G5 passes |
-| 13 | G5 id upper-case; 7 hex; 9 hex (three cases) | G5 fails |
-| 14 | session without `(reviewed at <sha>)`; short or non-hex SHA | G5 fails |
-| 15 | two session lines; session in a comment; unmodified template body | G5 fails |
-| 16 | reviewed SHA not an ancestor (force push) | G5 fails |
-| 17 | after review: commit to a non-sensitive path | G5 passes |
-| 18 | after review: clean merge from `main` not touching sensitive paths | G5 passes |
-| 19 | after review: commit to a sensitive path | G5 fails |
-| 20 | after review: merge from `main` with a manual edit to a sensitive file | G5 fails |
-| 21 | waiver label without `## Waiver`; with an empty section | fails |
-| 22 | waiver label and reason, G3 failing | passes, warning |
-| 23 | waiver with G6 failing | fails |
-| 24 | kill switch set | passes, warning, summary line |
-| 25 | kill switch unset | guards run |
+| 3 | rename out of `deploy/`; deletion of a `deploy/` file | G3 and G5 apply |
+| 4 | `deployment/x`, `core/authx/x` | not code, not sensitive |
+| 5 | one dossier of the Story, `PASSED` with a valid session | G3 passes |
+| 6 | no dossier; two dossiers; dossier of another Story | G3 fails |
+| 7 | template line `PASSED \| REJECTED`; `REJECTED`, `NOT PASSED`; `PASSED` without id | G3 fails |
+| 8 | id upper-case, 7 or 9 hex; `PASSED` and id on different lines; two verdict lines | G3 fails |
+| 9 | verdict line only inside an HTML comment or a code block | G3 fails |
+| 10 | sensitive change, body without session | G5 fails |
+| 11 | valid session, reviewed SHA = head, label plain or bold | G5 passes |
+| 12 | id upper-case, 7 or 9 hex; no `(reviewed at …)`; short or non-hex SHA | G5 fails |
+| 13 | two session lines; session only in a comment; unmodified template body | G5 fails |
+| 14 | reviewed SHA = an earlier commit (later commit or merge from `main`) | G5 fails, "stale" |
+| 15 | body edited after the review, head unchanged | G5 passes |
+| 16 | waiver label without `## Waiver`, or with an empty section; waiver with G6 failing | fails |
+| 17 | waiver label and reason, G3 failing | passes, warning |
+| 18 | kill switch set; unset | passes with warning and summary line; guards run |
 
-**On this PR**, by body edits only unless stated:
+**On this PR**, after step 2 of §3.g, by body edits only:
 
 | # | Action | Expected |
 |---|---|---|
-| 26 | opened without session | `guardrails` red (G5) |
-| 27 | session and reviewed SHA added | new run, green |
-| 28 | session removed, then restored | red, then green |
-| 29 | three edits within seconds | earlier runs cancelled, last one decides |
-| 30 | one commit to `scripts/guardrails/` after the review | red until a new review |
-| 31 | after §3.a, with `guardrails` red | merge button blocked |
-| 32 | after §3.a, `main` moved | "update branch" required |
-| 33 | the G3 step on this PR's own dossier | green only once the verdict is filled |
+| 19 | no session in the body | `guardrails` red (G5); merge button blocked |
+| 20 | test session with reviewed SHA = head added | new run, green |
+| 21 | test session removed, then restored | red, then green |
+| 22 | three edits within seconds | earlier runs cancelled, last one decides |
+| 23 | `main` moved | "update branch" required; after it, G5 red ("stale") |
 
-"Verify" (read-only `gh api`): the exact required contexts `qa`, `repo-hygiene`, `guardrails` with the GitHub Actions source and `strict_required_status_checks_policy: true`; `bypass_actors` empty; private vulnerability reporting enabled; no repository variable `GUARDRAILS_KILL_SWITCH`; collaborators = the owner; the check-run names on this PR's head equal the required contexts. The owner re-runs it after any settings change.
+"Verify" (read-only `gh api`): the exact required contexts `qa`, `repo-hygiene`, `guardrails`, source GitHub Actions, `strict_required_status_checks_policy: true`; `bypass_actors` empty; private vulnerability reporting enabled; no variable `GUARDRAILS_KILL_SWITCH`; collaborators = the owner; the check-run names on this PR's head equal the required contexts. The owner re-runs it after any settings change.
 
 ## 6. Risks and rollback
 
-- **Self-modifying gate**: under `pull_request`, this PR's own edited script decides its own check. Mitigation: the owner check reads the guardrails diff line by line; checks 1–25 are committed and run on every later PR.
-- **Path filters**: the three jobs run on every PR; a future path filter on one would leave the required check pending.
-- **Strict mode** adds a merge from `main` when `main` has moved; §3.d keeps the review valid when that merge does not touch the reviewed hunks.
-- **False red blocks its own fix**: break-glass is the kill switch (in-job pass with warning), revert PR, unset the variable; documented in `GITHUB_SETUP.md`.
-- **Dependabot**: no version-update configuration, so no routine Action-bump PRs; any future bump of a pinned Action touches `.github/` and needs a committee `pr_review`.
+- **Re-review after every merge from `main`**: exact head equality plus strict mode means a new `pr_review` whenever `main` moves before merge. Accepted: one active Story at a time, one developer.
+- **Self-modifying gate**: under `pull_request`, this PR's own edited script decides its own check. Mitigation: the owner reads the guardrails diff line by line; tests 1–18 then run on every later PR.
+- **False red blocks its own fix**: break-glass is the kill switch (in-job pass with warning), revert PR, unset the variable; documented in `GITHUB_SETUP.md`. Waiver and kill switch are set by the owner only and covered by the owner check.
 - **Rollback**: revert the squash commit; restore the ruleset from the exported JSON only if necessary, keeping every unaffected protection.
 
 ## 7. Success criteria
 
 1. Ruleset requires the three checks in strict mode with no bypass actor; private vulnerability reporting on; "Verify" output and the ruleset baseline in the PR.
-2. Checks 1–25 pass in CI through `make script-tests`; checks 26–33 behave as expected on this PR.
-3. `GITHUB_SETUP.md`, `GOVERNANCE_TOOLING.md`, `STORY_WORKFLOW.md`, PR template, `CLAUDE.md`, `CHANGELOG.md` updated; #13, #14, #18 closed.
+2. Tests 1–18 pass in `repo-hygiene`; checks 19–23 behave as expected on this PR.
+3. `GITHUB_SETUP.md`, `GOVERNANCE_TOOLING.md`, `STORY_WORKFLOW.md`, PR template, `committee-review` skill, `CLAUDE.md`, `CHANGELOG.md` updated; #13, #14, #18 closed.
 4. `make obs-check` passes with the service name `mcp-factory-governance`; its output line is in the PR.
-5. Committee `pr_review` session and reviewed SHA in the PR body, G5 green on them, owner check comment posted before merge.
+5. Committee `pr_review` session and reviewed SHA (= final head) in the PR body, G5 green on them, owner check comment posted before merge.
 
 ---
 
 ## Verdict
 
-**Verdict**: `REJECTED` (`METHODOLOGY_FLAW`) · **Date**: 2026-12-24 · **Committee session**: `38509287` · **Meeting**: `meeting#277`
+**Verdict**: `PASSED | REJECTED` · **Date**: YYYY-MM-DD · **Committee session**: `<8 hex>` · **Meeting**: `meeting#<n>`
 
 **Blockers**:
 
