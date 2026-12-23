@@ -20,15 +20,15 @@ Out of scope, permanently: deleting items, uploading files, group libraries, bul
 Claude (Anthropic servers)
    │  HTTPS, port 443
    ▼
-Outbound tunnel (Tailscale Funnel or Cloudflare Tunnel)
-   │  HTTP, internal container network
+Cluster ingress (TLS, managed certificate)
+   │  HTTP, inside an isolated namespace
    ▼
-mcp-zotero container  ──HTTPS──▶  api.zotero.org
+mcp-zotero pod  ──HTTPS──▶  api.zotero.org
 ```
 
 - The connection to the server comes from Anthropic's servers, not from the user's device. The server must therefore be reachable from the public internet over HTTPS on the standard port. Claude does not accept a URL with a custom port. **Verified.**
 - Local MCP servers configured in the desktop app are not available in the web app or in cloud sessions, which is why this server is remote. **Verified.**
-- Nothing listens on the NAS for inbound connections: the tunnel is opened outbound.
+- Deployment target and isolation rules: ADR-0015. The earlier NAS-and-tunnel design is kept as a fallback only.
 
 ## 3. Authentication of the MCP server
 
@@ -126,7 +126,7 @@ Behaviour common to all tools:
 ## 9. Open decisions (owner)
 
 1. **Auth mode:** `token` if the owner's Claude account shows "Request headers"; otherwise `oauth`, and then which identity provider.
-2. **Tunnel:** Tailscale Funnel (no domain needed; beta; public `ts.net` address) or Cloudflare Tunnel (needs a domain whose DNS is on Cloudflare).
+2. **Tunnel (fallback target only, see ADR-0015):** Tailscale Funnel (no domain needed; beta; public `ts.net` address) or Cloudflare Tunnel (needs a domain whose DNS is on Cloudflare).
 3. **License** of this public repository.
 4. **Add by DOI** route for lot 2.
 5. Whether to keep a second deployment target (serverless) alive.
@@ -136,8 +136,8 @@ Behaviour common to all tools:
 - **M0 — Verify and plan.** Read the current MCP SDK docs, Claude's "Build an MCP server" and "Authentication for connectors" pages, and the Zotero pages. Record versions and any correction to this specification. Propose the file layout.
 - **M1 — Skeleton.** Project setup, `zotero_status` only, `token` auth, tests, CI (lint, type-check, test).
 - **M2 — Lot 1 tools.** Zotero client with queue and back-off, the seven remaining tools, tests.
-- **M3 — Container.** Dockerfile, compose file, hardening, local run behind the tunnel with a dummy key.
-- **M4 — NAS deployment.** Follow and correct `documentation/runbooks/deploy-synology.md` on the real machine; first with a dummy tool only, then with a read-only Zotero key.
+- **M3 — Container.** Dockerfile, generic Helm chart, hardening, local run with a dummy key.
+- **M4 — Cluster deployment.** Follow and correct `documentation/runbooks/deploy-cluster.md` on the real cluster; first with a dummy tool only, then with a read-only Zotero key.
 - **M5 — Connect Claude.** Add the custom connector, run through each tool, record what works.
 - **Later — Lot 2**, then the e-reader delivery.
 

@@ -8,7 +8,7 @@
 
 ## Context
 
-The server runs unattended on a NAS and is reachable from the internet. The owner supervises all his systems from one place: OpenTelemetry at the source, an OpenTelemetry Collector, Loki for storage and Grafana as the single entry point. A service that runs without reaching that chain is invisible: an intrusion attempt, a failing tool or a misconfiguration would go unnoticed.
+Connectors run unattended and are reachable from the internet. The owner supervises all his systems from one place: OpenTelemetry at the source, an OpenTelemetry Collector, Loki for storage and Grafana as the single entry point. A service that runs without reaching that chain is invisible: an intrusion attempt, a failing tool or a misconfiguration would go unnoticed.
 
 ## Decision
 
@@ -30,13 +30,13 @@ The server emits structured events through the OpenTelemetry API and exports the
 ## Alternatives rejected
 
 - **Best-effort telemetry**: a broken chain would be discovered only when the logs are needed.
-- **Container stdout scraped by an agent on the NAS**: a second mechanism to operate, and no start-up guarantee that events arrive.
+- **Container stdout scraped by a log agent**: a second mechanism to operate, and no start-up guarantee that events arrive.
 - **A hosted observability service**: a third party receiving traces of personal library use.
 
 ## Consequences
 
 - **Positive**: Nothing runs unobserved; the owner supervises this service where he supervises everything else.
-- **Negative**: Availability now depends on the collector being reachable from the NAS; an outage of the chain stops the connector. More dependencies than a log-to-stdout server.
+- **Negative**: Availability now depends on the collector being reachable from the connector; an outage of the chain stops the connector. More dependencies than a log-to-stdout server.
 - **Neutral**: Traces can be added later on the same chain without changing the application code path.
 
 ## Rollback
@@ -47,4 +47,4 @@ Relax invariant 2 to a warning through a superseding ADR if the chain proves les
 
 - Design: `documentation/connectors/zotero/design.md`
 - Index: `documentation/adr/index.md`
-- Runbook: `documentation/runbooks/deploy-synology.md`
+- Runbook: `documentation/runbooks/deploy-cluster.md`

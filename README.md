@@ -13,7 +13,7 @@ A factory for small, self-hosted remote MCP servers that let Claude use your own
 
 ## How it works
 
-Claude connects over HTTPS to a public address provided by an outbound tunnel. The tunnel forwards to the connector's container, which talks to the vendor's API. Nothing listens for inbound connections on your network. Each connector exports its events over OpenTelemetry and refuses to run without a working observability chain.
+Claude connects over HTTPS to a public address served by your Kubernetes cluster's ingress. The ingress forwards to the connector's pod, which runs in a network-isolated namespace and talks to the vendor's API. Each connector exports its events over OpenTelemetry and refuses to run without a working observability chain.
 
 ## Connectors
 
@@ -25,7 +25,7 @@ Claude connects over HTTPS to a public address provided by an outbound tunnel. T
 ## Documentation
 
 - [`documentation/design/factory.md`](documentation/design/factory.md) — what the core provides, what a connector provides, contract tests, roadmap
-- [`documentation/runbooks/deploy-synology.md`](documentation/runbooks/deploy-synology.md) — draft deployment on a Synology NAS
+- [`documentation/runbooks/deploy-cluster.md`](documentation/runbooks/deploy-cluster.md) — draft deployment on a Kubernetes cluster (a NAS fallback is described in `fallback-synology.md`)
 - [`SECURITY.md`](SECURITY.md) — threat model and rules
 - [`documentation/process/CLAUDE_CODE_SESSIONS.md`](documentation/process/CLAUDE_CODE_SESSIONS.md) — prompts for building this with Claude Code
 - [`CLAUDE.md`](CLAUDE.md) — instructions for Claude Code in this repository, including the mandatory development process
