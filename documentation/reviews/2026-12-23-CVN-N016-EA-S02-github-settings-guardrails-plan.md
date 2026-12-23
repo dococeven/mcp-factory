@@ -84,8 +84,8 @@ Settings: the "Verify" commands return the expected values; check 10 shows the m
 
 ## Verdict
 
-**Verdict**: `PASSED | REJECTED` · **Date**: YYYY-MM-DD · **Committee session**: `<8 hex>` · **Meeting**: `meeting#<n>`
+**Verdict**: `REJECTED` (`METHODOLOGY_FLAW`) · **Date**: 2026-12-24 · **Committee session**: `69fbb62f` · **Meeting**: `meeting#276`
 
-**Blockers**:
+**Blockers**: B1 reviewed-commit rule unverifiable ("conflict-free merge"; evil merge, rebase, force push) and two conflicting invalidation rules in §3.c; B2 checks 1–13 insufficient (no non-sensitive control, no `reviewed at` format, waiver and kill-switch, rename or path-boundary cases; fragments, not the shipped workflow); B3 bypass mechanics undefined (kill-switch storage, triggers, skip versus in-job pass, no annotation), contradicting "no bypass"; B4 order of the §3.a settings change versus this PR unspecified; B5 the G3/G5 code of PR #13 is not in the dossier.
 
 **Owner decision**: <accepted / waiver with reasons>
