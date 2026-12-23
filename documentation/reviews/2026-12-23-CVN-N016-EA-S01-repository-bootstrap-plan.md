@@ -105,8 +105,8 @@ CI: the `qa` job runs every Node step and is green on the PR.
 
 ## Verdict
 
-**Verdict**: `PASSED | REJECTED` · **Date**: YYYY-MM-DD · **Committee session**: `<8 hex>` · **Meeting**: `meeting#<n>`
+**Verdict**: `PASSED` · **Date**: 2026-12-23 · **Committee session**: `66f4efb3` (manual) · **Meeting**: none · **Dossier digest**: `7d99bb49e8602f6b3fe81762eeb601d069f781b90df2757b2d52fcdc9096725b`
 
-**Blockers**:
+**Blockers**: none. Session `b9e71674` (revision 1, `REJECTED`): B1, M1, M2, M3 closed. Note for S06: check that `#core/*` resolves from a connector's own `package.json` (subpath imports are scoped to their package).
 
-**Owner decision**: <accepted / waiver with reasons>
+**Owner decision**: Previous decisions endorsed.
