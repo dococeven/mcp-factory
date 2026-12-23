@@ -149,7 +149,7 @@ Versions are re-checked at the start of S03; any change is recorded in its dossi
 ## 9. Questions for the owner
 
 1. Accept TypeScript 6.0.3 rather than 7.1.2 (R1)?
-2. Accept MCP SDK v2 (`server` + `node` adapter) rather than v1 (R3)?
+2. ~~Accept MCP SDK v2 rather than v1 (R3)?~~ **Decided by the owner on 2026-12-23: v2.** v1 is not used.
 3. Coverage threshold 0 in this Story, raised in S03 — or a minimum now?
 
 ---
