@@ -41,6 +41,7 @@ The same wiring as the owner's other governed projects: one command per capabili
 | Story state change, with verdict and evidence | `make story-state ARGS="..."` | `/story-advance` | States of `STORY_WORKFLOW.md`; refuses a second Story in progress |
 | Story creation under an Epic | `make story-create ARGS="..."` | `/create-story` | Returns the Story id and `wp#<n>` |
 | Work package for an existing GitHub issue (Story or Epic) | `make story-import ARGS="..."` | `/create-story`, when the issue already exists | Never creates an issue |
+| Work package fields synchronised (for example the version) | `make story-sync ARGS="..."` | the owner's requests | Dry run first |
 
 The tooling reads its own tracker credential from its own private location; the credential is never copied into this working tree, never exported in the agent's shell, never printed (ADR-0011).
 
@@ -56,6 +57,7 @@ GOV_OBS_CHECK    := <command>
 GOV_COMMITTEE    := <command>
 GOV_STORY_CREATE := <command>
 GOV_STORY_IMPORT := <command>
+GOV_STORY_SYNC   := <command>
 GOV_STORY_STATE  := <command>
 GOV_MEETING      := <command>
 ```
@@ -117,4 +119,4 @@ The tracker's address is not a strong secret: a public host name can be found by
 
 ## What the governance repository must provide
 
-Tracked as Stories in the governance repository, not here: the six capabilities above, each runnable with `OP_PROJECT=mcp-factory`, and an OTLP entry point with authentication reachable from the owner's machine, where the probe runs.
+Tracked as Stories in the governance repository, not here: the seven capabilities above, each runnable with `OP_PROJECT=mcp-factory`, and an OTLP entry point with authentication reachable from the owner's machine, where the probe runs.

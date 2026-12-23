@@ -3,7 +3,7 @@
 # tooling (documentation/process/GOVERNANCE_TOOLING.md, ADR-0011, ADR-0012).
 #
 # Usage: scripts/gov.sh <capability> [args...]
-#   capability: obs-check | committee | story-create | story-import | story-state | meeting
+#   capability: obs-check | committee | story-create | story-import | story-sync | story-state | meeting
 #
 # The Makefile passes GOV_DIR and the command of each capability from the
 # git-ignored .governance.mk. Nothing here names or prints the tooling's location.
@@ -23,6 +23,7 @@ case "$capability" in
   committee)    command="${GOV_COMMITTEE:-}" ;;
   story-create) command="${GOV_STORY_CREATE:-}" ;;
   story-import) command="${GOV_STORY_IMPORT:-}" ;;
+  story-sync)   command="${GOV_STORY_SYNC:-}" ;;
   story-state)  command="${GOV_STORY_STATE:-}" ;;
   meeting)      command="${GOV_MEETING:-}" ;;
   *) refuse unknown_capability ;;
