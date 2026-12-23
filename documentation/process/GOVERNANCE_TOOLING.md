@@ -40,6 +40,7 @@ The same wiring as the owner's other governed projects: one command per capabili
 | Meeting logging of a committee session, linked to the Story | `make meeting ARGS="..."` | `/committee-review` | Returns the meeting number written in the verdict block |
 | Story state change, with verdict and evidence | `make story-state ARGS="..."` | `/story-advance` | States of `STORY_WORKFLOW.md`; refuses a second Story in progress |
 | Story creation under an Epic | `make story-create ARGS="..."` | `/create-story` | Returns the Story id and `wp#<n>` |
+| Work package for an existing GitHub issue (Story or Epic) | `make story-import ARGS="..."` | `/create-story`, when the issue already exists | Never creates an issue |
 
 The tooling reads its own tracker credential from its own private location; the credential is never copied into this working tree, never exported in the agent's shell, never printed (ADR-0011).
 
@@ -54,12 +55,13 @@ GOV_DIR := /path/to/the/governance/tooling
 GOV_OBS_CHECK    := <command>
 GOV_COMMITTEE    := <command>
 GOV_STORY_CREATE := <command>
+GOV_STORY_IMPORT := <command>
 GOV_STORY_STATE  := <command>
 GOV_MEETING      := <command>
 ```
 
 - Created by the owner on each clone that may run governance targets. `OP_PROJECT` is exported to every command: a command must not hard-code another project.
-- Without it, governance targets and `make obs-check` refuse loudly. `scripts/gov.sh` refuses with `event=gov_refused capability=<name> reason=<no_governance_mk|governance_dir_missing|capability_not_configured>`.
+- Without it, governance targets and `make obs-check` refuse loudly. `scripts/gov.sh` refuses with `event=gov_refused capability=<name> reason=<no_governance_mk|governance_dir_missing|capability_not_configured|unknown_capability>`.
 - Never print, commit or quote its value; refer to it as `$(GOV_DIR)`.
 - Output of every capability but the probe goes through `scripts/gov.sh`'s filter: the tooling's location is shown as `<governance>`, and any line containing a string of the git-ignored `.forbidden-strings` is masked. The probe passes on only `event=` lines.
 
@@ -115,4 +117,4 @@ The tracker's address is not a strong secret: a public host name can be found by
 
 ## What the governance repository must provide
 
-Tracked as Stories in the governance repository, not here: the five capabilities above, each runnable with `OP_PROJECT=mcp-factory`, and an OTLP entry point with authentication reachable from the owner's machine, where the probe runs.
+Tracked as Stories in the governance repository, not here: the six capabilities above, each runnable with `OP_PROJECT=mcp-factory`, and an OTLP entry point with authentication reachable from the owner's machine, where the probe runs.

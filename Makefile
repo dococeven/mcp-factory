@@ -2,13 +2,13 @@
 # The npm scripts are created by the bootstrap Story.
 
 .PHONY: install format lint typecheck test-unit test-integration test-cov qa security run-local image hooks \
-        committee story-create story-state meeting obs-up obs-check script-tests
+        committee story-create story-import story-state meeting obs-up obs-check script-tests
 
 # Private governance tooling (ADR-0011, ADR-0012). The location and the command of each capability
 # come from the git-ignored .governance.mk (documentation/process/GOVERNANCE_TOOLING.md).
 OP_PROJECT ?= mcp-factory
 -include .governance.mk
-export OP_PROJECT GOV_DIR GOV_OBS_CHECK GOV_COMMITTEE GOV_STORY_CREATE GOV_STORY_STATE GOV_MEETING
+export OP_PROJECT GOV_DIR GOV_OBS_CHECK GOV_COMMITTEE GOV_STORY_CREATE GOV_STORY_IMPORT GOV_STORY_STATE GOV_MEETING
 # The governance scripts read the tracker project from OPENPROJECT_PROJECT.
 export OPENPROJECT_PROJECT := $(OP_PROJECT)
 
@@ -55,6 +55,10 @@ committee:
 
 story-create:
 	@scripts/gov.sh story-create $(ARGS)
+
+# Links an existing GitHub issue (Story or Epic) to a new work package.
+story-import:
+	@scripts/gov.sh story-import $(ARGS)
 
 story-state:
 	@scripts/gov.sh story-state $(ARGS)
