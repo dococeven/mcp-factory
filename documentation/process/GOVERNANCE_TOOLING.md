@@ -74,11 +74,13 @@ Also, once per machine: create `.forbidden-strings` (git-ignored), one string pe
 `make obs-check` runs `scripts/gov.sh obs-check`, which runs `scripts/gov_probe.py` around the command `GOV_OBS_CHECK`:
 
 1. `gov_probe.py` generates the `probe_id` (a random UUID) and calls `GOV_OBS_CHECK [ARGS] --probe-id <uuid>` from `GOV_DIR`, under an outer timeout of 75 s (`GOV_OBS_TIMEOUT`).
-2. The command emits one synthetic `governance_probe` event carrying that `probe_id` through the collector, with a governance service name, never `mcp-<connector>`: a probe is never counted as a connector's event (ADR-0013).
+2. The command emits one synthetic `governance_probe` event carrying that `probe_id` through the collector, with the service name `mcp-factory-governance` (set in the owner's `.governance.mk`), never `mcp-<connector>`: a probe is never counted as a connector's event (ADR-0013).
 3. The command queries Loki for that `probe_id` until found or until its own timeout of 60 s.
 4. It exits 0 and prints `event=governance_probe result=found probe_id=<the same uuid>` only when the event was read back. Otherwise it exits non-zero.
 
 `gov_probe.py` accepts success only with exit 0 **and** that exact line with the id it generated. A different id, a stale success line, a non-zero exit or a hung command is refused with `event=gov_refused capability=obs-check reason=<reason>`. There is no default success. Tests: `make script-tests`.
+
+The collector is reached from the owner's machine through a port-forward to the cluster's OTLP collector on local port 4318, started by the owner before any skill. Without it the probe fails with `stage=export`; restart the port-forward and run `make obs-check` again.
 
 ## Manual fallback
 

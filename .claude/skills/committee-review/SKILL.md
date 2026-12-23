@@ -35,7 +35,7 @@ Follows `documentation/process/SKILL_AUTHORING_STANDARD.md`. Never print secrets
    **Waiver**:
    ```
 
-   For `pr_review`, commit and push the verdict block, then put `Committee session: <8 hex>` (pr_review) in the PR body (`gh pr edit --body-file`), which guardrail G5 checks.
+   For `pr_review`, do not commit: a commit after the review changes the head and makes the review stale. Put the verdict block and the line `Committee session: <8 hex> (reviewed at <40-hex head SHA>)` in the PR body (`gh pr edit --body-file`), which guardrail G5 checks; the head SHA is the one the committee reviewed.
 7. Report to the user: session id, meeting number, verdict, blockers, cost. If the verdict is `REJECTED` or `INCONCLUSIVE`, say that the next step is blocked until a re-run gives `PASSED` or the owner writes a waiver.
 
 ## Never
