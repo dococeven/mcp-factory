@@ -141,7 +141,7 @@ ADR-0006: no dependency, Actions stay pinned; the script uses bash and git only.
 
 ## Verdict
 
-**Verdict**: `PASSED | REJECTED` · **Date**: YYYY-MM-DD · **Committee session**: `<8 hex>` · **Meeting**: `meeting#<n>`
+**Verdict**: `REJECTED` (`METHODOLOGY_FLAW`) · **Date**: 2026-12-24 · **Committee session**: `38509287` · **Meeting**: `meeting#277`
 
 **Blockers**:
 
