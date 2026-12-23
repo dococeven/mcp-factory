@@ -22,3 +22,6 @@ coverage/
 # Private governance wiring and leak guard (ADR-0011)
 .governance.mk
 .forbidden-strings
+
+# Python bytecode of scripts/
+__pycache__/

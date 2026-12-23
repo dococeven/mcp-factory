@@ -2,13 +2,14 @@
 # The npm scripts are created by the bootstrap Story.
 
 .PHONY: install format lint typecheck test-unit test-integration test-cov qa security run-local image hooks \
-        op-create-story op-transition op-transition-dry committee committee-meeting obs-up obs-check
+        committee story-create story-import story-sync story-state meeting obs-up obs-check script-tests
 
-# Private governance tooling (ADR-0011, ADR-0012). .governance.mk is git-ignored and defines
-# GOVERNANCE_HOME and GOVERNANCE_PYTHON. See documentation/process/GOVERNANCE_TOOLING.md.
--include .governance.mk
-export GOVERNANCE_HOME GOVERNANCE_PYTHON
+# Private governance tooling (ADR-0011, ADR-0012). The location and the command of each capability
+# come from the git-ignored .governance.mk (documentation/process/GOVERNANCE_TOOLING.md).
 OP_PROJECT ?= mcp-factory
+-include .governance.mk
+export OP_PROJECT GOV_DIR GOV_OBS_CHECK GOV_COMMITTEE GOV_STORY_CREATE GOV_STORY_IMPORT GOV_STORY_SYNC GOV_STORY_STATE GOV_MEETING
+# The governance scripts read the tracker project from OPENPROJECT_PROJECT.
 export OPENPROJECT_PROJECT := $(OP_PROJECT)
 
 install:
@@ -47,35 +48,31 @@ image:
 hooks:
 	pre-commit install
 
-# --- Governance (owner's machine only; variables are passed on the command line and read from the
-# --- environment by the recipe, so quotes in QUESTION / VERDICT / EVIDENCE are safe)
-
-op-create-story:
-	@: "$${CVN_ID:?CVN_ID required}" "$${TITLE:?TITLE required}"
-	@scripts/gov.sh create_story.py --cvn-id "$$CVN_ID" --title "$$TITLE" \
-		--gh-repo "$$(gh repo view --json nameWithOwner -q .nameWithOwner)" \
-		$${PARENT:+--parent-cvn-id "$$PARENT"} $${BODY_FILE:+--body-file "$$BODY_FILE"} $${DRY:+--dry-run}
-
-op-transition:
-	@: "$${WP:?WP required}" "$${TO:?TO required}" "$${VERDICT:?VERDICT required}" "$${EVIDENCE:?EVIDENCE required}"
-	@scripts/gov.sh op_story_transition.py --wp "$$WP" --to "$$TO" --verdict "$$VERDICT" --evidence "$$EVIDENCE" \
-		$${CVN_ID:+--cvn-id "$$CVN_ID"}
-
-op-transition-dry:
-	@: "$${WP:?WP required}" "$${TO:?TO required}" "$${VERDICT:?VERDICT required}" "$${EVIDENCE:?EVIDENCE required}"
-	@scripts/gov.sh op_story_transition.py --wp "$$WP" --to "$$TO" --verdict "$$VERDICT" --evidence "$$EVIDENCE" \
-		$${CVN_ID:+--cvn-id "$$CVN_ID"} --dry-run
+# --- Governance (owner's machine only). Arguments through ARGS="...".
 
 committee:
-	@: "$${ARTIFACT:?ARTIFACT required}" "$${QUESTION:?QUESTION required}" "$${TYPE:?TYPE required (plan_review|pr_review)}" "$${ISSUE:?ISSUE required (#n)}"
-	@scripts/gov.sh expert_committee.py --artifact "$$(realpath "$$ARTIFACT")" --question "$$QUESTION" \
-		--session-type "$$TYPE" --issue "$$ISSUE" $${EXPERTS:+--experts "$$EXPERTS"} $${DRY:+--dry-run}
+	@scripts/gov.sh committee $(ARGS)
 
-# SESSION is the session file path relative to the governance checkout, as printed after <governance>/
-committee-meeting:
-	@: "$${SESSION:?SESSION required}" "$${WP:?WP required}"
-	@scripts/gov.sh op_save_committee_as_meeting.py --session "$$GOVERNANCE_HOME/$$SESSION" --linked-wp "$$WP" \
-		--project-identifier "$(OP_PROJECT)"
+story-create:
+	@scripts/gov.sh story-create $(ARGS)
+
+# Links an existing GitHub issue (Story or Epic) to a new work package.
+story-import:
+	@scripts/gov.sh story-import $(ARGS)
+
+# Synchronises work package fields (for example the version) with the repository.
+story-sync:
+	@scripts/gov.sh story-sync $(ARGS)
+
+story-state:
+	@scripts/gov.sh story-state $(ARGS)
+
+meeting:
+	@scripts/gov.sh meeting $(ARGS)
+
+# Tests of the repository scripts (standard library only).
+script-tests:
+	python3 -m unittest discover -s scripts/tests -t .
 
 # --- Observability (ADR-0013)
 
@@ -84,6 +81,6 @@ obs-up:
 	@test -f observability/dev/compose.yaml || { echo "event=obs_up_refused reason=observability/dev/compose.yaml_missing"; exit 1; }
 	docker compose -f observability/dev/compose.yaml up -d
 
-# End-to-end probe: emits one event over OTLP and reads it back from Loki. Non-zero exit = no run.
+# Governance probe: one event over OTLP, read back from Loki with the probe id. Non-zero exit = no run.
 obs-check:
-	@scripts/gov.sh obs_check.py --service "mcp-$${CONNECTOR:-factory}"
+	@scripts/gov.sh obs-check

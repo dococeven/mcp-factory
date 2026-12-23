@@ -20,6 +20,7 @@ Claude connects over HTTPS to a public address served by your Kubernetes cluster
 | Connector | Status | Design |
 |---|---|---|
 | Zotero | first Epic, read-only tools | [`documentation/connectors/zotero/design.md`](documentation/connectors/zotero/design.md) |
+| Cloudflare | Epic `CVN-N016-EB`, read-only tools, design draft | [`documentation/connectors/cloudflare/design.md`](documentation/connectors/cloudflare/design.md) |
 
 ## Documentation
 

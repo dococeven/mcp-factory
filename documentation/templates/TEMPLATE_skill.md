@@ -1,17 +1,14 @@
 ---
-description: <what it does; when to use it; whether it is user-invoked>
-argument-hint: "[arg]"
-arguments: [arg]
+name: <kebab-case, equal to the folder name>
+description: <one or two sentences: what the skill does and when the user invokes it>. User-invoked only, as /<name> <arguments>.
 disable-model-invocation: true
-allowed-tools: Read
 ---
-<!-- validated vs Claude Code docs YYYY-MM-DD, version <x> -->
 
-## Goal
+# <name>
 
-## Gotchas it encodes
+Follows `documentation/process/SKILL_AUTHORING_STANDARD.md`.
 
 ## Steps
-1.
 
-## Guardrails
+1. Run `make obs-check`. If it fails, stop and report.
+2. <step>

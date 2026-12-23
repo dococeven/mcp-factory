@@ -1,1 +1,8 @@
-{ "recommendations": ["anthropic.claude-code", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "editorconfig.editorconfig"] }
+{
+  "recommendations": [
+    "anthropic.claude-code",
+    "oxc.oxc-vscode",
+    "esbenp.prettier-vscode",
+    "editorconfig.editorconfig"
+  ]
+}

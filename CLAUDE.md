@@ -10,7 +10,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Node environment
 
-- Node.js version pinned in `.nvmrc`; use it for ALL commands (`node`, `npm`, `npx`).
+- Node.js version pinned in `.nvmrc` (26.15.1); use it for ALL commands (`node`, `npm`, `npx`). Node runs `.ts` files directly (type stripping): no build step, no TypeScript runner; `erasableSyntaxOnly` makes `tsc` reject enums, namespaces and parameter properties.
+- Toolchain: TypeScript 7 (`tsc --noEmit`), oxlint with type-aware rules (`.oxlintrc.json`, which also enforces ADR-0008 `no-console` and the ADR-0014 import boundaries), Prettier, Vitest. Import `core` from a connector as `#core/...`.
 - Install with `npm ci` only. Never `npm install <pkg>` without an approved plan (ADR-0006).
 - TypeScript strict mode, ES modules. Imports are relative or via the path aliases declared in `tsconfig.json`; no deep imports into `node_modules` internals.
 
@@ -21,7 +22,7 @@ All routine actions go through the Makefile so that local runs and CI use the sa
 ```bash
 make install        # npm ci
 make format         # Prettier (write)
-make lint           # ESLint + Prettier check (CI-exact flags)
+make lint           # oxlint (type-aware) + Prettier check (CI-exact flags)
 make typecheck      # tsc --noEmit
 make test-unit      # fast unit tests, mocked upstreams, no network
 make test-cov       # unit tests with coverage
@@ -33,13 +34,14 @@ make obs-up         # local observability chain (collector, Loki, Grafana)
 make obs-check      # fails unless the chain answers end to end
 
 # Governance (owner's machine; see documentation/process/GOVERNANCE_TOOLING.md)
-make op-create-story CVN_ID=... PARENT=... TITLE="..."
-make op-transition WP=... TO="In progress" VERDICT="..." EVIDENCE="..."
-make committee TYPE=plan_review ARTIFACT=<dossier> QUESTION="..." ISSUE="#n"
-make committee-meeting SESSION=<path printed after <governance>/> WP=...
+make story-create ARGS="..."    # skill create-story
+make story-state ARGS="..."     # skill story-advance
+make committee ARGS="..."       # skill committee-review
+make meeting ARGS="..."         # skill committee-review
+make script-tests               # tests of scripts/ (standard library only)
 ```
 
-The npm scripts behind these targets are created in milestone 1. Keep this section current.
+Keep this section current. `make run-local` refuses (exit 2) until the first connector exists (S03); `make test-integration` passes with no tests until S05.
 
 ### Test tiers
 
@@ -125,7 +127,7 @@ The owner picks a Story in an open version whose dates cover the current period.
 
 ### 1. Issue
 
-Open (or reuse) the GitHub issue for the Story, created with the Story by `make op-create-story` (skill `create-story`). The title starts with the `cvn_id`. No code without an issue.
+Open (or reuse) the GitHub issue for the Story, created with the Story by the skill `create-story`. The title starts with the `cvn_id`. No code without an issue.
 
 ### 2. Plan
 
@@ -133,7 +135,7 @@ Write a plan dossier from `documentation/templates/TEMPLATE_plan_dossier.md` und
 
 ### 3. Plan review by the expert committee (ADR-0012)
 
-Skill `committee-review` (`make committee TYPE=plan_review ...` then `make committee-meeting ...`). The verdict block of the dossier is filled with verdict, session id, meeting number, blockers and the owner's decision. `REJECTED` blocks implementation until the blockers are addressed or the owner writes a waiver. Then the Story moves `New → Specified`, and `Specified → In progress` when implementation starts (skill `story-advance`).
+Skill `committee-review` (`make committee ARGS="..."` then `make meeting ARGS="..."`). The verdict block of the dossier is filled with verdict, session id, meeting number, blockers and the owner's decision. `REJECTED` blocks implementation until the blockers are addressed or the owner writes a waiver. Then the Story moves `New → Specified`, and `Specified → In progress` when implementation starts (skill `story-advance`).
 
 ### 4. Implementation
 

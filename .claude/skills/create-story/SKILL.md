@@ -1,26 +1,18 @@
 ---
-description: Create a new Story end to end (OpenProject work package and GitHub issue) through the governance tooling. Use when the owner says "create story" or "new story". User-invoked; writes to OpenProject and GitHub.
-argument-hint: "[cvn-id] [title]"
-arguments: [cvn_id, title]
+name: create-story
+description: Creates an mcp-factory Story in the tracker through the governance tooling, its GitHub issue, and its Story file. User-invoked only, as /create-story <epic> <title>.
 disable-model-invocation: true
-allowed-tools: Read Write Bash(make obs-check) Bash(make op-create-story *) Bash(gh issue list *) Bash(gh issue view *)
 ---
 
-## Goal
-Create one Story with the id the owner gives, so that work starts from a tracked item (ADR-0010, ADR-0011).
+# create-story
 
-## Gotchas it encodes
-- The Story id and its parent Epic are assigned by the owner; never invent or increment them.
-- This repository is public: the issue body contains no address, no link to the tracker, nothing private.
+Follows `documentation/process/SKILL_AUTHORING_STANDARD.md` and `documentation/process/STORY_WORKFLOW.md`. Identifiers only; never print a tracker address.
 
 ## Steps
-0. `make obs-check`. If it fails, STOP and report (ADR-0013).
-1. Check the id is free: `gh issue list --search "$cvn_id in:title" --state all`.
-2. Draft the issue body from `documentation/templates/TEMPLATE_story.md` into a temporary file: user story, context, testable acceptance criteria as stated by the owner. Show the draft and wait for the owner's approval.
-3. Dry run: `make op-create-story CVN_ID="$cvn_id" PARENT="<epic id>" TITLE="$title" BODY_FILE=<draft> DRY=1`. Show the plan and wait for approval.
-4. Run it without `DRY`. Report the Story id, the `wp#<n>` and the issue number. Do not start the plan.
 
-## Guardrails
-- Never invent acceptance criteria the owner did not state or approve.
-- Report identifiers only; never copy an address from the output (masked lines stay masked).
-- Any failing command stops the skill with a report (ADR-0007).
+1. Run `make obs-check`. If it fails, stop and report.
+2. Check the inputs: an existing Epic (for example `CVN-N016-EA`) and a title. Ask for nothing else; never invent an id.
+3. Create the Story under its Epic in tracker project `mcp-factory` with `make story-create ARGS="..."` (commands from `.governance.mk`). If the capability refuses (`event=gov_refused`), stop and ask the owner for the Story id and `wp#` (manual fallback in `GOVERNANCE_TOOLING.md`).
+4. Open the GitHub issue unless one already carries the Story id (`gh issue list --search "<STORY-ID> in:title" --state all`): title `[Story] <STORY-ID> — <title>`, body with the goal and the acceptance criteria, no tracker link (`gh issue create`).
+5. Write `documentation/stories/<STORY-ID>.md` from `documentation/templates/TEMPLATE_story.md`, state `New`, with the Story id, `wp#` and issue number.
+6. Report the Story id, `wp#<n>` and issue number. The Story file is committed on that Story's branch, not on `main`.
