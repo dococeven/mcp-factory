@@ -110,3 +110,5 @@ CI: the `qa` job runs every Node step and is green on the PR.
 **Blockers**: none. Session `b9e71674` (revision 1, `REJECTED`): B1, M1, M2, M3 closed. Note for S06: check that `#core/*` resolves from a connector's own `package.json` (subpath imports are scoped to their package).
 
 **Owner decision**: Previous decisions endorsed.
+
+**Waiver**: Owner waiver, 2026-12-23: the plan review was manual (sessions `b9e71674`, `66f4efb3`), so no OpenProject meeting exists; the meeting criterion of `Specified` is waived for this Story. Given by the owner and written on the owner's instruction.
