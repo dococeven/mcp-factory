@@ -22,7 +22,7 @@ Checked on 2026-12-23 against the npm registry and the official pages cited.
 | Format: **Prettier 3.10.3** | Stable; oxlint's own formatter is still 0.x |
 | Tests: **Vitest 5.1.2** + `@vitest/coverage-v8` 5.1.2 | Node `>=26` supported |
 | No build step, no TypeScript runner | Node runs `.ts` by type stripping and ignores `tsconfig.json` at run time (`nodejs.org/api/typescript.html`); `erasableSyntaxOnly` makes `tsc` reject what Node cannot strip |
-| Devcontainer `typescript-node:5.2.7-26-bookworm` | Latest Node 26 tag (`mcr.microsoft.com/v2/devcontainers/typescript-node/tags/list`) |
+| Devcontainer `typescript-node:5.2.7-26-bookworm` | Latest Node 26 tag (`github.com/devcontainers/images`, `src/typescript-node`) |
 | MCP SDK **v2** (owner's decision) | Stable line. Installed in S03, not here |
 | Coverage threshold **0** in S01 | No application code yet; the Story proves that coverage is collected and reported |
 
@@ -108,6 +108,8 @@ CI: the `qa` job runs every Node step and is green on the PR.
 **Verdict**: `PASSED` · **Date**: 2026-12-23 · **Committee session**: `66f4efb3` (manual) · **Meeting**: none · **Dossier digest**: `7d99bb49e8602f6b3fe81762eeb601d069f781b90df2757b2d52fcdc9096725b`
 
 **Blockers**: none. Session `b9e71674` (revision 1, `REJECTED`): B1, M1, M2, M3 closed. Note for S06: check that `#core/*` resolves from a connector's own `package.json` (subpath imports are scoped to their package).
+
+**Post-review edit (CodeRabbit, PR #20)**: in §2, the registry API endpoint cited for the devcontainer tag was replaced by the image's public documentation; no decision changed. The digest above is that of the reviewed text.
 
 **Owner decision**: Previous decisions endorsed.
 

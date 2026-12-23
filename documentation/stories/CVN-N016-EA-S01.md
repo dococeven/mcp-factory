@@ -13,7 +13,7 @@ First Story of the Epic (`documentation/epics/zotero-epic-seed.md`, Story 1). Th
 ## 3. Acceptance criteria
 
 - [ ] Node.js LTS version chosen from the official release schedule, pinned in `.nvmrc`, with the date checked
-- [ ] MCP TypeScript SDK and OpenTelemetry package versions proposed from their official documentation, with links and exact versions (installed only when a later Story needs them, ADR-0006 invariant 5)
+- [ ] No runtime dependency: MCP SDK v2 and OpenTelemetry are introduced by S03, which verifies their exact versions, peer dependencies and documentation links before installing them (committee session `66f4efb3`)
 - [ ] Minimal dev toolchain (TypeScript 7 strict, oxlint, Prettier, Vitest) pinned to exact versions, lockfile committed (ADR-0006 invariants 1–2)
 - [ ] One npm script behind each Makefile target: `format`, `lint`, `typecheck`, `test:unit`, `test:integration`, `test:cov`, `dev:fake`
 - [ ] `.nvmrc` and the devcontainer image tag pinned by version

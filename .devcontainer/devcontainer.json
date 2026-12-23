@@ -1,7 +1,7 @@
 {
   "name": "mcp-factory",
   "image": "mcr.microsoft.com/devcontainers/typescript-node:5.2.7-26-bookworm",
-  "postCreateCommand": "pipx install pre-commit && pre-commit install && (test -f package-lock.json && npm ci --ignore-scripts || true)",
+  "postCreateCommand": "bash -c '. \"$NVM_DIR/nvm.sh\" && nvm install && nvm alias default \"$(cat .nvmrc)\" && nvm use default && pipx install pre-commit && pre-commit install && npm ci --ignore-scripts'",
   "customizations": {
     "vscode": {
       "extensions": [

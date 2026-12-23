@@ -41,7 +41,7 @@
       }
     },
     {
-      "files": ["connectors/*/*.ts"],
+      "files": ["connectors/*/*"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -57,7 +57,7 @@
       }
     },
     {
-      "files": ["connectors/*/src/*.ts", "connectors/*/tests/*.ts"],
+      "files": ["connectors/*/*/*"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -73,7 +73,7 @@
       }
     },
     {
-      "files": ["connectors/*/src/*/*.ts", "connectors/*/tests/*/*.ts"],
+      "files": ["connectors/*/*/*/*"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -89,7 +89,7 @@
       }
     },
     {
-      "files": ["connectors/*/src/*/*/*.ts", "connectors/*/tests/*/*/*.ts"],
+      "files": ["connectors/*/*/*/*/*"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -98,6 +98,102 @@
               {
                 "group": ["../../../../**", "**/connectors/**", "connectors/**"],
                 "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/*/*/*/*/*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../../../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/*/*/*/*/*/*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../../../../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/*/*/*/*/*/*/*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../../../../../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/*/*/*/*/*/*/*/*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../../../../../../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/*/*/*/*/*/*/*/*/*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../../../../../../../../**", "**/connectors/**", "connectors/**"],
+                "message": "a connector imports only its own modules and #core/* (ADR-0014)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["connectors/*/*/*/*/*/*/*/*/*/*/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../**", "**/connectors/**", "connectors/**"],
+                "message": "connector files are at most 8 directories deep; deeper files may not import with ../ (ADR-0014)"
               }
             ]
           }

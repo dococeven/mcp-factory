@@ -17,9 +17,9 @@ and documentation/process/GOVERNANCE_TOOLING.md. Do not write code.
 Also read documentation/design/factory.md and documentation/connectors/zotero/design.md.
 
 We start Story <cvn_id> (wp#<n>, issue #<n>): repository bootstrap of the factory. Write the plan dossier:
-Node.js LTS version, MCP SDK version and OpenTelemetry packages you propose (checked in the
-official docs, with links and exact versions), the minimal dev toolchain, the npm scripts behind
-each Makefile target, the .nvmrc and devcontainer image tag. Then stop: the dossier goes to the
+Node.js LTS version and the minimal dev toolchain (checked in the official docs, with links and
+exact versions), the npm scripts behind each Makefile target, the .nvmrc and devcontainer image tag.
+No runtime dependency: the MCP SDK and OpenTelemetry versions are chosen by the Story that installs them. Then stop: the dossier goes to the
 committee before any implementation.
 ```
 
