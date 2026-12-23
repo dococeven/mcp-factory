@@ -9,6 +9,8 @@
 OP_PROJECT ?= mcp-factory
 -include .governance.mk
 export OP_PROJECT GOV_DIR GOV_OBS_CHECK GOV_COMMITTEE GOV_STORY_CREATE GOV_STORY_STATE GOV_MEETING
+# The governance scripts read the tracker project from OPENPROJECT_PROJECT.
+export OPENPROJECT_PROJECT := $(OP_PROJECT)
 
 install:
 	npm ci --ignore-scripts
