@@ -1,0 +1,6 @@
+package-lock.json
+coverage/
+node_modules/
+documentation/
+*.md
+.secrets.baseline
