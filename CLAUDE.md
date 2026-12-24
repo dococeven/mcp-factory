@@ -99,6 +99,7 @@ ADRs live in `documentation/adr/`, one file each, indexed in `documentation/adr/
 
 **Before any PR**, read the index. The most structural ones:
 
+- **ADR-0000** — all code is written in Python. The TypeScript toolchain still described in this file is to be replaced: write no new TypeScript.
 - **ADR-0002** — a connector talks only to its vendor's official API; no third-party client or MCP package.
 - **ADR-0004** — authentication is mandatory; the server refuses to start without an auth mode. No open mode.
 - **ADR-0005** — every connector is read-only first; write tools only on explicit request; deletion is never implemented.

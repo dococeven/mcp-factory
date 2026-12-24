@@ -1,6 +1,6 @@
 # ADR-0000 — All code is written in Python
 
-**Status**: `draft`
+**Status**: `active`
 **Date**: 2026-12-24
 **Introduced by**: owner decision, 2026-12-24
 
