@@ -149,6 +149,7 @@ Behaviour common to all tools:
 - Claude, add a custom connector: https://claude.com/docs/connectors/custom/add-unlisted
 - Claude, build an MCP server: https://claude.com/docs/connectors/building/index.md
 - Claude, authentication for connectors: https://claude.com/docs/connectors/building/authentication.md
-- MCP TypeScript SDK, authorization: https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization
+- MCP Python SDK: https://py.sdk.modelcontextprotocol.io/
+- MCP TypeScript SDK, authorization (source of the statement above on authorization servers, to be checked again for Python): https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization
 - Tailscale Funnel: https://tailscale.com/docs/features/tailscale-funnel
 - Tailscale Docker parameters: https://tailscale.com/docs/features/containers/docker/docker-params
