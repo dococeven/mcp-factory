@@ -35,8 +35,19 @@ Escapes: `On hold` (blocked; reason and unblock condition recorded) and `Rejecte
 - Hot-fixes follow the same flow, as a Story marked `[hotfix]` in the open version.
 - When the last Story of a version closes, the owner checks the version's gate, writes its closure note and closes it deliberately; it is never closed as a side effect.
 
+## Merging a sensitive PR
+
+A PR that changes a path of `SENSITIVE_RE` in `scripts/guardrails/check.sh` needs a committee `pr_review` (ADR-0012). The PR body carries `Committee session: <8 hex> (reviewed at <40-hex SHA>)`, which guardrail G5 checks.
+
+- *A committee review is valid only for the exact PR head commit reviewed. Any later commit, including a merge from `main`, requires a new review. Editing the PR body does not invalidate the review.*
+- The `pr_review` dossier is committed before the review; the verdict is recorded in the PR body only, so the reviewed head does not change.
+- **Owner check**, before merging: the owner verifies that the session exists, belongs to the same Story and has an accepted verdict, that the reviewed SHA is the current head, and that the last `guardrails` run is for the current body (if in doubt, a last body edit and its run). The owner then posts a PR comment `Owner check: session <8 hex>, Story <id>, verdict PASSED, reviewed at <sha>`, adding "guardrails diff read line by line" when `.github/` or `scripts/guardrails/` changed. The squash commit message keeps the `Committee session` line.
+- The waiver label and the kill switch bypass the required check. Only the owner sets them, and this check covers both (`GITHUB_SETUP.md`).
+
 ## Plan review
 
 The dossier is reviewed by the expert committee (ADR-0012): `make committee ARGS="..."`, then `make meeting ARGS="..."`. The skill `committee-review` runs both and fills the verdict block. The question must list the decisions to validate; a vague question gives a vague verdict. A session costing more than 2 USD is flagged: tighten the dossier rather than re-running the full panel.
+
+**Manual review.** The owner may review a plan or a sensitive PR outside the automated committee, or have it reviewed independently. Manual reviews follow the same meeting and traceability requirements as automated reviews (ADR-0012): the owner gives the verdict, the blockers, an 8-hex session id, the meeting number, and for a PR the reviewed head SHA. The verdict block or the PR body says that the review was manual.
 
 Wiring, secrets and what may be written in this repository: `documentation/process/GOVERNANCE_TOOLING.md`.

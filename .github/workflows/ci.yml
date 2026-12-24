@@ -31,6 +31,9 @@ jobs:
       - name: ADR index is complete
         run: |
           for f in documentation/adr/[0-9]*.md; do grep -q "$(basename "$f")" documentation/adr/index.md || { echo "::error::$f missing from index.md"; exit 1; }; done
+      # Called directly, not through make: the Makefile is not a sensitive path (ADR-0012).
+      - name: Guardrails regression tests
+        run: python3 scripts/tests/test_guardrails.py
 
   qa:
     runs-on: ubuntu-latest

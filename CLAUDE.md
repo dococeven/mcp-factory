@@ -155,7 +155,7 @@ Use the PR template. Title in conventional-commit form with the `cvn_id`. Base b
 
 ### 8. Code review: CodeRabbit, and the committee for sensitive code
 
-Wait for the automatic CodeRabbit review. Address ALL comments: Major/Minor fixed before merge; Trivial fixed or explicitly justified (skill `cr-round`). PRs touching `core/auth/`, `core/config/`, `core/observability/`, the Dockerfile, the compose file or `.github/workflows/` are also submitted to the committee in `pr_review`; the session id goes in the PR description before merge. Exempt: documentation, dashboards, configuration only.
+Wait for the automatic CodeRabbit review. Address ALL comments: Major/Minor fixed before merge; Trivial fixed or explicitly justified (skill `cr-round`). PRs touching a sensitive path (`SENSITIVE_RE` in `scripts/guardrails/check.sh`: all of `core/`, `deploy/`, the Dockerfile, the compose file, `.github/` and the guardrails themselves) are also submitted to the committee in `pr_review`; the line `Committee session: <8 hex> (reviewed at <head SHA>)` goes in the PR description before merge, and any later commit needs a new review (`documentation/process/STORY_WORKFLOW.md`). Exempt: documentation, dashboards, configuration only.
 
 ### 9. Merge
 
