@@ -20,6 +20,8 @@ Shell stays allowed for the short scripts in `scripts/` and for CI steps. Declar
 
 ## Invariants
 
+No new TypeScript or JavaScript is written from the date of this ADR. Invariants 1 to 4 are binding from the merge of `CVN-N016-EA-S01`, reopened to replace the toolchain that is still on `main`.
+
 - **Invariant 1**: The repository contains no TypeScript or JavaScript source file.
 - **Invariant 2**: The repository contains no `package.json`, no npm lockfile and no Node.js version file.
 - **Invariant 3**: The Python version is pinned in one file, and local runs, CI and the container image use it.
@@ -42,5 +44,5 @@ A superseding ADR that names the new language and the migration plan.
 
 ## References
 
-- Related ADRs: 0002 (names `fetch`), 0006 (names `npm ci` and `package.json`), 0008 (names `console.log`), 0013, 0014. Their npm and TypeScript wording is adapted by the migration.
+- Related ADRs: 0002 (names `fetch`), 0006 (names `npm ci` and `package.json`), 0008 (names `console.log`), 0013, 0014. Their npm and TypeScript wording is adapted by `CVN-N016-EA-S01`.
 - PRs: #26
