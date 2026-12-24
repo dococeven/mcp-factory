@@ -141,6 +141,12 @@ class GuardrailsTest(unittest.TestCase):
                 head = other.commit("odd name", {name: "a\n"})
                 self.assertResult(other.run(head), "fail", "G3,G5")
 
+    def test_newline_in_a_file_name_is_one_path(self) -> None:
+        head = self.repo.commit("c", {"docs/notes\nDockerfile": "x\n"})
+        self.assertResult(self.repo.run(head), "pass")
+        head = self.repo.commit("c", {"deploy/a\nb.yaml": "x\n"})
+        self.assertResult(self.repo.run(head), "fail", "G3,G5")
+
     # 4 (M1): core/authx/ is code (G3) but not sensitive (G5); deployment/ is neither.
     def test_look_alike_paths(self) -> None:
         head = self.repo.commit("c", {"deployment/x": "x\n"})
@@ -209,6 +215,13 @@ class GuardrailsTest(unittest.TestCase):
             with self.subTest(extra=extra):
                 head = self.repo.commit("c", {"core/x.ts": extra, DOSSIER: dossier(extra=extra)})
                 self.assertResult(self.repo.run(head), "pass")
+
+    def test_fence_in_a_list_item_closes(self) -> None:
+        head = self.sensitive_head()
+        block = "- a\n  - b\n\n    ```\n    code\n    ```\n\n"
+        self.assertResult(self.repo.run(head, body=block + session(head)), "pass")
+        body = f"{session(head)}\n\n{block}{session(head, '5e6f7a8b')}"
+        self.assertResult(self.repo.run(head, body=body), "fail", "G5")
 
     def test_backticks_or_indented_fences_never_reveal_a_hidden_marker(self) -> None:
         for prefix in ("Literal \\` <!--", "Lone ` <!--", "The `<!--` marker"):

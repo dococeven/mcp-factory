@@ -41,13 +41,13 @@ if [ "$KILL_SWITCH" = "1" ]; then
 fi
 
 # Drop HTML comments and fenced code blocks: markers inside them never count. A fence closes only
-# on a line of the same character, at least as long, indented by at most three spaces, with nothing
-# after it (CommonMark). Fails closed: every `<!--` opens a comment, even inside inline code, so an
+# on a line of the same character, at least as long, indented at most three spaces deeper than its
+# opener, with nothing after it (CommonMark; the opener may sit in a list item). Fails closed: every `<!--` opens a comment, even inside inline code, so an
 # odd body can be refused but a hidden marker is not accepted; close it with `-->` or reword.
 strip_md() {
   awk '
     function fence(s,   c, n) {
-      sub(/^[ \t]*/, "", s); c = substr(s, 1, 1)
+      match(s, /^[ \t]*/); indent = RLENGTH; s = substr(s, RLENGTH + 1); c = substr(s, 1, 1)
       if (c != "`" && c != "~") return ""
       n = 0; while (substr(s, n + 1, 1) == c) n++
       if (n < 3) return ""
@@ -56,10 +56,10 @@ strip_md() {
     { line = $0; sub(/\r$/, "", line) }
     infence {
       f = fence(line)
-      if (f != "" && line ~ /^ ? ? ?[`~]/ && substr(f, 1, 1) == fch && substr(f, 2) + 0 >= flen && rest ~ /^[ \t]*$/) infence = 0
+      if (f != "" && indent <= findent + 3 && substr(f, 1, 1) == fch && substr(f, 2) + 0 >= flen && rest ~ /^[ \t]*$/) infence = 0
       next
     }
-    !incomment && (f = fence(line)) != "" { fch = substr(f, 1, 1); flen = substr(f, 2) + 0; infence = 1; next }
+    !incomment && (f = fence(line)) != "" { fch = substr(f, 1, 1); flen = substr(f, 2) + 0; findent = indent; infence = 1; next }
     {
       out = ""
       while (length(line) > 0) {
@@ -77,9 +77,9 @@ strip_md() {
 
 has_label() { grep -qE "(^|,)$1(,|$)" <<<"$PR_LABELS"; }
 
-# NUL-separated and unquoted, so that unusual file names are matched as they are. Every pattern is
-# anchored at the start of the path, so a name containing a newline keeps its prefix on its first line.
-CHANGED="$(git -c core.quotePath=false diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" | tr '\0' '\n')"
+# NUL-separated and unquoted, so that unusual file names are matched as they are. One path per line:
+# a newline inside a name becomes "?".
+CHANGED="$(git -c core.quotePath=false diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" | tr '\n\0' '?\n')"
 BODY_CLEAN="$(printf '%s\n' "$PR_BODY" | strip_md)"
 STORY_ID="$(printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" | grep -oE "$STORY_RE" | head -1 || true)"
 
