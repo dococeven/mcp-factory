@@ -46,7 +46,10 @@ fi
 # it is displayed, never the reverse.
 # - A fence closes on a bare fence of the same character, at least as long, indented no less than its
 #   opener; a less indented one may close it or open a new block after a list: the rest is dropped.
-# - A comment that neither starts its line nor ends on it may be inline code: the rest is dropped.
+# - A comment that neither starts at column 0 nor ends on its line may be inline code or belong to a
+#   list item: the rest is dropped.
+# - Raw HTML that displays text as code or hides it (pre, script, style, textarea): the rest is dropped.
+#   So is the rest after a fence or an unclosed comment glued to an HTML tag line.
 # - A marker line must be a list item or follow a blank line; otherwise it may sit in inline code
 #   that spans lines. Its value is removed: it still counts as a marker, and is malformed.
 strip_md() {
@@ -71,6 +74,8 @@ strip_md() {
       }
       next
     }
+    !incomment { if (line ~ /^ ? ? ?<\/?[A-Za-z]/) html = 1; else if (!prev) html = 0 }
+    !incomment && fence(line) && html { dropped = 1; next }
     !incomment && fence(line) && open_fence() { next }
     {
       out = ""; first = 1
@@ -81,10 +86,11 @@ strip_md() {
         } else {
           i = index(line, "<!--"); if (i == 0) { out = out line; line = ""; break }
           pre = substr(line, 1, i - 1); out = out pre; line = substr(line, i + 4); incomment = 1
-          if (!(first && pre ~ /^ ? ? ?$/) && index(line, "-->") == 0) { dropped = 1; break }
+          if ((html || !first || pre != "") && index(line, "-->") == 0) { dropped = 1; break }
         }
         first = 0
       }
+      if (tolower(out) ~ /<(pre|script|style|textarea)/) { dropped = 1; next }
       if (glued && match(out, /^(\*\*)?(Verdict|Committee session)(\*\*)?:/)) out = substr(out, 1, RLENGTH)
       print out
     }'

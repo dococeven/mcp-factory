@@ -236,6 +236,10 @@ class GuardrailsTest(unittest.TestCase):
             f"```a`b\n```\n\n{PASSED}\n```",
             f"The `<!--` marker\n```\n-->\n\n{PASSED}\n```",
             f"a `\n{PASSED}\nb `",
+            f"<PRE>\n\n{PASSED}\n</PRE>",
+            f"<div>\n<!--\n\n` -->\n\n{PASSED}",
+            f"- a\n  <!--\n` -->\n\n{PASSED}",
+            f"<div>\n```\n<!--\n```\n\n{PASSED}\n-->",
         ):
             with self.subTest(text=text):
                 self.assertDossierRejected(text)
@@ -245,8 +249,12 @@ class GuardrailsTest(unittest.TestCase):
         for prefix in ("Literal \\` <!--", "Lone ` <!--"):
             with self.subTest(body=prefix):
                 self.assertResult(repo.run(head, body=f"{prefix}\n{session(head)}\n-->"), "fail", "G5")
-        body = f"```\n\t```\n\n{session(head)}\n```"
-        self.assertResult(repo.run(head, body=body), "fail", "G5")
+        for body in (
+            f"```\n\t```\n\n{session(head)}\n```",
+            f"<pre>\n    ```\n\n{session(head)}\n    ```\n</pre>",
+        ):
+            with self.subTest(body=body):
+                self.assertResult(repo.run(head, body=body), "fail", "G5")
 
     # 10
     def test_sensitive_change_without_session_fails_g5(self) -> None:
