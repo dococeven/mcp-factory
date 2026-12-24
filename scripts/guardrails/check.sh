@@ -41,8 +41,9 @@ if [ "$KILL_SWITCH" = "1" ]; then
 fi
 
 # Drop HTML comments and fenced code blocks: markers inside them never count. A fence closes only
-# on a line of the same character, at least as long, with nothing after it (CommonMark); a `<!--`
-# inside an inline code span is literal text.
+# on a line of the same character, at least as long, indented by at most three spaces, with nothing
+# after it (CommonMark). Fails closed: every `<!--` opens a comment, even inside inline code, so an
+# odd body can be refused but a hidden marker is not accepted; close it with `-->` or reword.
 strip_md() {
   awk '
     function fence(s,   c, n) {
@@ -55,7 +56,7 @@ strip_md() {
     { line = $0; sub(/\r$/, "", line) }
     infence {
       f = fence(line)
-      if (f != "" && substr(f, 1, 1) == fch && substr(f, 2) + 0 >= flen && rest ~ /^[ \t]*$/) infence = 0
+      if (f != "" && line ~ /^ ? ? ?[`~]/ && substr(f, 1, 1) == fch && substr(f, 2) + 0 >= flen && rest ~ /^[ \t]*$/) infence = 0
       next
     }
     !incomment && (f = fence(line)) != "" { fch = substr(f, 1, 1); flen = substr(f, 2) + 0; infence = 1; next }
@@ -67,9 +68,7 @@ strip_md() {
           line = substr(line, i + 3); incomment = 0
         } else {
           i = index(line, "<!--"); if (i == 0) { out = out line; line = ""; break }
-          pre = out substr(line, 1, i - 1); tmp = pre
-          if (gsub(/`/, "`", tmp) % 2 == 1) { out = pre "<!--"; line = substr(line, i + 4); continue }
-          out = pre; line = substr(line, i + 4); incomment = 1
+          out = out substr(line, 1, i - 1); line = substr(line, i + 4); incomment = 1
         }
       }
       print out

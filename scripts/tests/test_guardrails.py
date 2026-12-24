@@ -204,15 +204,23 @@ class GuardrailsTest(unittest.TestCase):
         self.assertDossierRejected("<!--\n" + PASSED + "\n-->")
         self.assertDossierRejected("```\n" + PASSED + "\n```")
 
-    def test_nested_fences_and_inline_comment_markers_keep_later_lines(self) -> None:
-        nested = ["~~~text\n```\n~~~\n", "````\n```\n````\n", "The `<!--` marker opens a comment.\n"]
-        for extra in nested:
+    def test_nested_fences_keep_later_lines(self) -> None:
+        for extra in ("~~~text\n```\n~~~\n", "````\n```\n````\n"):
             with self.subTest(extra=extra):
                 head = self.repo.commit("c", {"core/x.ts": extra, DOSSIER: dossier(extra=extra)})
                 self.assertResult(self.repo.run(head), "pass")
-        head = self.sensitive_head()
-        body = "Mentions `<!--` in code.\n\n" + session(head)
-        self.assertResult(self.repo.run(head, body=body), "pass")
+
+    def test_backticks_or_indented_fences_never_reveal_a_hidden_marker(self) -> None:
+        for prefix in ("Literal \\` <!--", "Lone ` <!--", "The `<!--` marker"):
+            with self.subTest(prefix=prefix):
+                self.assertDossierRejected(f"{prefix}\n{PASSED}\n-->")
+        self.assertDossierRejected(f"```\n    ```\n{PASSED}\n```")
+        repo = Repo()
+        self.addCleanup(repo.close)
+        head = repo.commit("c", {"deploy/chart/values.yaml": "a: 2\n", DOSSIER: dossier()})
+        for prefix in ("Literal \\` <!--", "Lone ` <!--"):
+            with self.subTest(body=prefix):
+                self.assertResult(repo.run(head, body=f"{prefix}\n{session(head)}\n-->"), "fail", "G5")
 
     # 10
     def test_sensitive_change_without_session_fails_g5(self) -> None:
