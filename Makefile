@@ -1,5 +1,8 @@
 # Single entry point for routine commands, so local runs and CI use the same flags.
-# The npm scripts are created by the bootstrap Story.
+# Tools and versions: pyproject.toml, uv.lock and .python-version.
+
+# Fails instead of updating the lockfile (ADR-0006).
+RUN := uv run --locked
 
 .PHONY: install format lint typecheck test-unit test-integration test-cov qa security run-local image hooks \
         committee story-create story-import story-sync story-state meeting obs-up obs-check script-tests
@@ -13,34 +16,38 @@ export OP_PROJECT GOV_DIR GOV_OBS_CHECK GOV_COMMITTEE GOV_STORY_CREATE GOV_STORY
 export OPENPROJECT_PROJECT := $(OP_PROJECT)
 
 install:
-	npm ci --ignore-scripts
+	uv sync --locked
 
 format:
-	npm run format
+	$(RUN) ruff check --fix
+	$(RUN) ruff format
 
 lint:
-	npm run lint
+	$(RUN) ruff check
+	$(RUN) ruff format --check
+	$(RUN) lint-imports
 
 typecheck:
-	npm run typecheck
+	$(RUN) mypy
 
 test-unit:
-	npm run test:unit
+	$(RUN) pytest -m "not integration"
 
 test-integration:
-	npm run test:integration
+	@$(RUN) pytest -m integration; code=$$?; \
+	if [ $$code -eq 5 ]; then echo "event=no_integration_test tolerated_until=CVN-N016-EA-S05"; else exit $$code; fi
 
 test-cov:
-	npm run test:cov
+	$(RUN) pytest -m "not integration" --cov --cov-report=term --cov-report=lcov:coverage/lcov.info
 
 qa: format lint typecheck test-unit
 
 security:
-	npm audit --audit-level=high
+	uv audit --locked --preview-features audit-command
 	pre-commit run detect-secrets --all-files
 
 run-local:
-	npm run dev:fake
+	@echo "event=run_local_refused reason=no_connector_until_S03" >&2; exit 2
 
 image:
 	docker build --build-arg CONNECTOR="$${CONNECTOR:?CONNECTOR required}" -t "mcp-$$CONNECTOR:local" .

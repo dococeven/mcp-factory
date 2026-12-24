@@ -178,11 +178,11 @@ g3() {
 }
 
 g4() {
-  grep -qE '^(package\.json|package-lock\.json|Dockerfile)$' <<<"$CHANGED" || return 0
+  grep -qE '^(pyproject\.toml|uv\.lock|Dockerfile)$' <<<"$CHANGED" || return 0
   local reasons
   reasons="$(section Dependencies | grep -viE '^[[:space:]]*none[[:space:]]*$' || true)"
   [ -n "$reasons" ] && return 0
-  echo "::error::G4 — package.json, lockfile or Dockerfile changed: fill the '## Dependencies' section of the PR body"
+  echo "::error::G4 — pyproject.toml, uv.lock or Dockerfile changed: fill the '## Dependencies' section of the PR body"
   return 1
 }
 

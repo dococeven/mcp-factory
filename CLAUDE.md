@@ -8,26 +8,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **This repository is public.** Never commit a secret, a real hostname, a tailnet name, an account identifier, an API key or a token (ADR-0009).
 
-## Node environment
+## Python environment
 
-- Node.js version pinned in `.nvmrc` (26.15.1); use it for ALL commands (`node`, `npm`, `npx`). Node runs `.ts` files directly (type stripping): no build step, no TypeScript runner; `erasableSyntaxOnly` makes `tsc` reject enums, namespaces and parameter properties.
-- Toolchain: TypeScript 7 (`tsc --noEmit`), oxlint with type-aware rules (`.oxlintrc.json`, which also enforces ADR-0008 `no-console` and the ADR-0014 import boundaries), Prettier, Vitest. Import `core` from a connector as `#core/...`.
-- Install with `npm ci` only. Never `npm install <pkg>` without an approved plan (ADR-0006).
-- TypeScript strict mode, ES modules. Imports are relative or via the path aliases declared in `tsconfig.json`; no deep imports into `node_modules` internals.
+- All code is Python (ADR-0000). The version is pinned in `.python-version` (3.14.11) and installed by uv; the uv version is pinned in `pyproject.toml` (0.14.0). Shell is allowed only for the short scripts in `scripts/` and for CI steps.
+- Toolchain, all configured in `pyproject.toml`: Ruff (lint and format), mypy (strict), pytest (strict mode), import-linter (ADR-0014 import boundaries). Ruff also enforces ADR-0007 (no swallowed exception) and ADR-0008 (no `print`).
+- Install with `make install` only (`uv sync --locked`). Never `uv add` or `pip install` without an approved plan (ADR-0006). `scripts/check_pins.py` refuses anything but exact versions.
+- Import from the repository root: `from core.x import y`. Every folder has an `__init__.py`, and `importlib` is banned: a folder without that file, like a dynamic import, escapes the import boundaries.
+- `scripts/` runs with the system Python and the standard library only, outside Ruff and mypy.
 
 ## Common commands
 
 All routine actions go through the Makefile so that local runs and CI use the same flags.
 
 ```bash
-make install        # npm ci
-make format         # Prettier (write)
-make lint           # oxlint (type-aware) + Prettier check (CI-exact flags)
-make typecheck      # tsc --noEmit
+make install        # uv sync --locked
+make format         # Ruff: fixes and formatting (write)
+make lint           # Ruff check, format check, import boundaries (CI-exact flags)
+make typecheck      # mypy, strict
 make test-unit      # fast unit tests, mocked upstreams, no network
 make test-cov       # unit tests with coverage
 make qa             # format + lint + typecheck + test-unit
-make security       # npm audit + secret scan
+make security       # uv audit + secret scan
 make run-local CONNECTOR=zotero   # one connector against its fake upstream
 make image CONNECTOR=zotero       # build that connector's container image
 make obs-up         # local observability chain (collector, Loki, Grafana)
@@ -45,10 +46,10 @@ Keep this section current. `make run-local` refuses (exit 2) until the first con
 
 ### Test tiers
 
-| Tier | Marker (file suffix) | Budget |
+| Tier | Selected by | Budget |
 |---|---|---|
-| **fast** (PR-blocking) | `*.unit.test.ts`, `*.contract.test.ts` | under 1 min |
-| **medium** (PR + nightly) | `*.integration.test.ts` (fake upstream server in-process) | under 5 min |
+| **fast** (PR-blocking) | `test_*.py` without a marker | under 1 min |
+| **medium** (PR + nightly) | marker `integration` (fake upstream server in-process) | under 5 min |
 | **operator-driven** | `post-deploy smoke` in the runbook | n/a |
 
 No test may call a real vendor API or need a real credential.
@@ -65,15 +66,15 @@ Claude (Anthropic servers) ──HTTPS 443──▶ cluster ingress ──HTTP�
 core/                        everything that is not vendor-specific; never imports from connectors/
 ├── auth/                    pluggable authentication: token and oauth (resource server) modes
 ├── config/                  environment loading and validation, fail-fast
-├── observability/           OpenTelemetry setup, logEvent, export health, fail-closed gate (ADR-0013)
+├── observability/           OpenTelemetry setup, log_event, export health, fail-closed gate (ADR-0013)
 ├── http/                    upstream fetch: allowed hosts, request queue, back-off, error mapping
 ├── server/                  HTTP entry point, MCP endpoint at /mcp, loads exactly one connector
 └── testing/                 fake upstream server, contract tests run against every connector
 connectors/
 └── <name>/                  one package per connector, delivered by an Epic
-    ├── connector.ts         manifest: name, tools, required configuration, upstream hosts
-    ├── src/client/          vendor client on top of core/http. No MCP types here.
-    ├── src/tools/           one file per tool: input schema, client call, compact result
+    ├── connector.py         manifest: name, tools, required configuration, upstream hosts
+    ├── client/              vendor client on top of core/http. No MCP types here.
+    ├── tools/               one file per tool: input schema, client call, compact result
     └── tests/
 templates/connector/         starting point for a new connector
 deploy/chart/                generic Helm chart: no host name, no secret, no default for private values
@@ -99,13 +100,13 @@ ADRs live in `documentation/adr/`, one file each, indexed in `documentation/adr/
 
 **Before any PR**, read the index. The most structural ones:
 
-- **ADR-0000** — all code is written in Python. The TypeScript toolchain still described in this file is to be replaced: write no new TypeScript.
+- **ADR-0000** — all code is written in Python; no TypeScript, JavaScript or Node.js file (checked by CI).
 - **ADR-0002** — a connector talks only to its vendor's official API; no third-party client or MCP package.
 - **ADR-0004** — authentication is mandatory; the server refuses to start without an auth mode. No open mode.
 - **ADR-0005** — every connector is read-only first; write tools only on explicit request; deletion is never implemented.
 - **ADR-0006** — minimal, exact-pinned dependencies; no publishing or release automation; Actions pinned by commit SHA.
 - **ADR-0007** — no silent fallback: invalid config, unexpected API shape or missing permission fails loudly.
-- **ADR-0008** — structured logs `event=<name> key=value`; no `console.log` in `core/` or `connectors/`; secrets and library content never logged.
+- **ADR-0008** — structured logs `event=<name> key=value`; no `print` in `core/` or `connectors/`; secrets and library content never logged.
 - **ADR-0009** — public repository hygiene: no secret, hostname or personal identifier, anywhere, ever.
 - **ADR-0010** — the development process below is mandatory.
 - **ADR-0011** — OpenProject is the orchestrator; this repository holds identifiers only (Story id, `wp#<n>`): never its address, a link to it, or a credential.
@@ -196,7 +197,7 @@ Pick Story (OpenProject, active version) → Issue → Plan → Committee plan r
 
 ### Verify before you code
 
-The MCP specification, the MCP TypeScript SDK and Claude's connector requirements change often. Before writing code against any of them, open the current official documentation (links in the factory and connector design docs), state the version you target, and pin it. Do not author from memory.
+The MCP specification, the MCP Python SDK and Claude's connector requirements change often. Before writing code against any of them, open the current official documentation (links in the factory and connector design docs), state the version you target, and pin it. Do not author from memory.
 
 ### No shortcuts — use the official paths
 

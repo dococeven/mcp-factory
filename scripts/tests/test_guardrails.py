@@ -151,12 +151,12 @@ class GuardrailsTest(unittest.TestCase):
     def test_look_alike_paths(self) -> None:
         for path, failed in (
             ("deployment/x", "none"),
-            ("corex/auth/x.ts", "none"),
-            ("core/auth/x.ts", "G3,G5"),
-            ("core/authx/x.ts", "G3,G5"),
-            ("core/index.ts", "G3,G5"),
+            ("corex/auth/x.py", "none"),
+            ("core/auth/x.py", "G3,G5"),
+            ("core/authx/x.py", "G3,G5"),
+            ("core/index.py", "G3,G5"),
             ("compose/prod.yml", "G3,G5"),
-            ("connectors/zotero/x.ts", "G3"),
+            ("connectors/zotero/x.py", "G3"),
         ):
             with self.subTest(path=path):
                 repo = Repo()
@@ -171,7 +171,7 @@ class GuardrailsTest(unittest.TestCase):
 
     # 6
     def test_missing_ambiguous_or_other_story_dossier_fails_g3(self) -> None:
-        head = self.repo.commit("c", {"connectors/x.ts": "x\n"})
+        head = self.repo.commit("c", {"connectors/x.py": "x\n"})
         self.assertResult(self.repo.run(head), "fail", "G3")
         second = DOSSIER.replace("guardrails-plan", "second-plan")
         head = self.repo.commit("c", {DOSSIER: dossier(), second: dossier()})
@@ -180,7 +180,7 @@ class GuardrailsTest(unittest.TestCase):
         self.assertIn(f"expected exactly one plan dossier for {STORY} (in the diff or named in the body), found 2", out)
         repo = Repo()
         self.addCleanup(repo.close)
-        head = repo.commit("c", {"connectors/x.ts": "x\n", OTHER_DOSSIER: dossier()})
+        head = repo.commit("c", {"connectors/x.py": "x\n", OTHER_DOSSIER: dossier()})
         code, out = repo.run(head)
         self.assertResult((code, out), "fail", "G3")
         self.assertIn("found 0", out)
@@ -198,7 +198,7 @@ class GuardrailsTest(unittest.TestCase):
             "No Story line.",
         ):
             with self.subTest(story=story):
-                head = self.repo.commit("c", {"connectors/x.ts": story, DOSSIER: dossier(story=story)})
+                head = self.repo.commit("c", {"connectors/x.py": story, DOSSIER: dossier(story=story)})
                 code, out = self.repo.run(head)
                 self.assertResult((code, out), "fail", "G3")
                 self.assertIn("the header must have exactly one", out)
@@ -220,7 +220,7 @@ class GuardrailsTest(unittest.TestCase):
                 self.assertResult(self.repo.run(head, title=title, body=body), result, failed)
 
     def assertDossierRejected(self, verdict: str, extra: str = "") -> None:
-        head = self.repo.commit("c", {"connectors/x.ts": verdict, DOSSIER: dossier(verdict, extra)})
+        head = self.repo.commit("c", {"connectors/x.py": verdict, DOSSIER: dossier(verdict, extra)})
         self.assertResult(self.repo.run(head), "fail", "G3")
 
     # 7
@@ -253,7 +253,7 @@ class GuardrailsTest(unittest.TestCase):
     def test_nested_fences_keep_later_lines(self) -> None:
         for extra in ("~~~text\n```\n~~~\n", "````\n```\n````\n"):
             with self.subTest(extra=extra):
-                head = self.repo.commit("c", {"connectors/x.ts": extra, DOSSIER: dossier(extra=extra)})
+                head = self.repo.commit("c", {"connectors/x.py": extra, DOSSIER: dossier(extra=extra)})
                 self.assertResult(self.repo.run(head), "pass")
 
     def test_fence_in_a_list_item_closes(self) -> None:
@@ -367,7 +367,7 @@ class GuardrailsTest(unittest.TestCase):
 
     # 16
     def test_waiver_needs_a_reason_and_never_covers_g6(self) -> None:
-        head = self.repo.commit("c", {"connectors/x.ts": "x\n"})
+        head = self.repo.commit("c", {"connectors/x.py": "x\n"})
         for body in ("no waiver section", "## Waiver\n\n<!-- why -->\n\n## Next\n"):
             with self.subTest(body=body):
                 self.assertResult(self.repo.run(head, body=body, labels="guardrails-waiver"), "fail", "G3")
@@ -376,9 +376,9 @@ class GuardrailsTest(unittest.TestCase):
         self.assertResult(self.repo.run(head, body=body, labels="guardrails-waiver"), "fail", "G3,G6")
 
     def test_only_a_visible_exact_section_counts(self) -> None:
-        head = self.repo.commit("c", {"package.json": "{}\n", "connectors/x.ts": "x\n", DOSSIER: dossier()})
+        head = self.repo.commit("c", {"pyproject.toml": "[project]\n", "connectors/x.py": "x\n", DOSSIER: dossier()})
         for title, labels, visible in (("Waiver", "guardrails-waiver", "waived"), ("Dependencies", "", "pass")):
-            section = f"## {title}\n\nzod 4.0.0: input schemas.\n"
+            section = f"## {title}\n\npydantic 2.0.0: input schemas.\n"
             for body in (
                 f"<!--\n{section}-->",
                 f"```markdown\n{section}```",
@@ -393,14 +393,14 @@ class GuardrailsTest(unittest.TestCase):
 
     # 17
     def test_waiver_with_reason_passes_with_warning(self) -> None:
-        head = self.repo.commit("c", {"connectors/x.ts": "x\n"})
+        head = self.repo.commit("c", {"connectors/x.py": "x\n"})
         code, out = self.repo.run(head, body="## Waiver\n\nOwner decision: hotfix.\n", labels="guardrails-waiver")
         self.assertResult((code, out), "waived", "G3")
         self.assertIn("::warning::guardrails waived", out)
 
     # 18
     def test_kill_switch(self) -> None:
-        head = self.repo.commit("c", {"connectors/x.ts": "x\n"})
+        head = self.repo.commit("c", {"connectors/x.py": "x\n"})
         code, out = self.repo.run(head, title="bad title", kill="1")
         self.assertResult((code, out), "disabled")
         self.assertIn("::warning::guardrails disabled by kill switch", out)

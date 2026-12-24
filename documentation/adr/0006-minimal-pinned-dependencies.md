@@ -12,11 +12,11 @@ The December 2026 compromise of a community Zotero MCP package came through a re
 
 ## Decision
 
-Dependencies are kept to the minimum, pinned to exact versions with a committed lockfile, and installed with `npm ci`. The repository has no workflow that publishes packages or images. CI only lints, type-checks, tests and scans. Third-party GitHub Actions are pinned by full commit SHA. Container base images are pinned by version.
+Dependencies are kept to the minimum, pinned to exact versions with a committed lockfile, and installed with `uv sync --locked`, from wheels only. The repository has no workflow that publishes packages or images. CI only lints, type-checks, tests and scans. Third-party GitHub Actions are pinned by full commit SHA. Container base images are pinned by version.
 
 ## Invariants
 
-- **Invariant 1**: `package.json` contains no version ranges (`^`, `~`, `*`, `latest`).
+- **Invariant 1**: `pyproject.toml` declares every dependency with one exact version (`==`), checked by `scripts/check_pins.py`.
 - **Invariant 2**: The lockfile is committed and CI fails if it is out of sync.
 - **Invariant 3**: No workflow has `packages: write`, `id-token: write` or a publish/push-image step.
 - **Invariant 4**: Every `uses:` of a third-party action references a 40-character commit SHA.

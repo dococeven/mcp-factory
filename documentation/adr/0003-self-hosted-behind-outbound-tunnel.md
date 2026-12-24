@@ -19,7 +19,7 @@ Each connector runs as a hardened container on the owner's NAS. It publishes no 
 - **Invariant 1**: A connector container publishes no host port and mounts no NAS share.
 - **Invariant 2**: Containers run as non-root, with a read-only root filesystem and all capabilities dropped.
 - **Invariant 3**: Only the tunnel container talks to the tunnel provider; no inbound port is opened on the router.
-- **Invariant 4**: `connectors/*/src/tools/` and `connectors/*/src/client/` do not import the HTTP framework.
+- **Invariant 4**: `connectors/*/tools/` and `connectors/*/client/` do not import the HTTP framework.
 
 ## Alternatives rejected
 

@@ -17,8 +17,8 @@ and documentation/process/GOVERNANCE_TOOLING.md. Do not write code.
 Also read documentation/design/factory.md and documentation/connectors/zotero/design.md.
 
 We start Story <cvn_id> (wp#<n>, issue #<n>): repository bootstrap of the factory. Write the plan dossier:
-Node.js LTS version and the minimal dev toolchain (checked in the official docs, with links and
-exact versions), the npm scripts behind each Makefile target, the .nvmrc and devcontainer image tag.
+Python version and the minimal dev toolchain (checked in the official docs, with links and
+exact versions), the commands behind each Makefile target, the .python-version and devcontainer image tag.
 No runtime dependency: the MCP SDK and OpenTelemetry versions are chosen by the Story that installs them. Then stop: the dossier goes to the
 committee before any implementation.
 ```
@@ -31,9 +31,9 @@ The prompts below predate the Story process: use each as the content of a Story,
 Read CLAUDE.md and everything in documentation/. Do not write code yet.
 
 1. Open the current official documentation listed under "References" in documentation/connectors/zotero/design.md:
-   the MCP TypeScript SDK, Claude's "Build an MCP server" and "Authentication for
+   the MCP Python SDK, Claude's "Build an MCP server" and "Authentication for
    connectors" pages, and the Zotero Web API pages.
-2. Tell me which MCP SDK version and which Node.js version you propose to target,
+2. Tell me which MCP SDK version and which Python version you propose to target,
    and what the minimal set of dependencies is.
 3. List every statement in documentation/connectors/zotero/design.md that the documentation contradicts or does
    not confirm, with the link.

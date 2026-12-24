@@ -24,16 +24,20 @@ jobs:
       - name: No forbidden workflow permissions
         run: |
           if grep -rnE '(packages|id-token):\s*write' .github/workflows; then echo "::error::publish permissions are forbidden (ADR-0006)"; exit 1; fi
-      - name: No version ranges in package.json
-        if: ${{ hashFiles('package.json') != '' }}
+      - name: All code is Python (ADR-0000)
         run: |
-          if grep -nE '"[^"]+":\s*"(\^|~|\*|latest|>=|<)' package.json; then echo "::error::dependencies must be pinned to exact versions (ADR-0006)"; exit 1; fi
+          BAD=$(git ls-files | grep -E '(\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)|(^|/)(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|\.nvmrc|\.node-version))$' || true)
+          if [ -n "$BAD" ]; then echo "$BAD"; echo "::error::TypeScript, JavaScript and Node.js files are forbidden (ADR-0000)"; exit 1; fi
+      - name: Exact versions in pyproject.toml (ADR-0006)
+        run: python3 scripts/check_pins.py
       - name: ADR index is complete
         run: |
           for f in documentation/adr/[0-9]*.md; do grep -q "$(basename "$f")" documentation/adr/index.md || { echo "::error::$f missing from index.md"; exit 1; }; done
       # Called directly, not through make: the Makefile is not a sensitive path (ADR-0012).
       - name: Guardrails regression tests
         run: python3 scripts/tests/test_guardrails.py
+      - name: Pin check regression tests
+        run: python3 -m unittest scripts.tests.test_check_pins
 
   qa:
     runs-on: ubuntu-latest
@@ -41,19 +45,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # hashFiles() is valid in a step condition, not in a job condition.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: hashFiles('package.json') != ''
+      # uv installs the Python version of .python-version. Its own version is in pyproject.toml.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - if: hashFiles('package.json') != ''
-        run: npm ci --ignore-scripts
-      - if: hashFiles('package.json') != ''
-        run: make lint
-      - if: hashFiles('package.json') != ''
-        run: make typecheck
-      - if: hashFiles('package.json') != ''
-        run: make test-cov
-      - if: hashFiles('package.json') != ''
-        run: npm audit --audit-level=high
+          # Of uv-x86_64-unknown-linux-gnu.tar.gz; change it together with required-version.
+          checksum: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9 # pragma: allowlist secret
+      - run: make install
+      - run: make lint
+      - run: make typecheck
+      - run: make test-cov
+      - run: make test-integration
+      - run: uv audit --locked --preview-features audit-command

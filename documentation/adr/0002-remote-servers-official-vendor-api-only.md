@@ -12,11 +12,11 @@ The goal is to use the owner's applications from Claude on the web, desktop and 
 
 ## Decision
 
-Every connector produced by the factory is a remote MCP server (HTTP) that talks only to the vendor's official, documented API, using plain `fetch` through the shared HTTP client. A connector does not depend on a third-party client library for that vendor or on a third-party MCP package, and does not drive a desktop application's local API.
+Every connector produced by the factory is a remote MCP server (HTTP) that talks only to the vendor's official, documented API, using only the shared HTTP client. A connector does not depend on a third-party client library for that vendor or on a third-party MCP package, and does not drive a desktop application's local API.
 
 ## Invariants
 
-- **Invariant 1**: All upstream access of a connector goes through `connectors/<name>/src/client/` and targets only the hosts declared in the connector manifest.
+- **Invariant 1**: All upstream access of a connector goes through `connectors/<name>/client/` and targets only the hosts declared in the connector manifest.
 - **Invariant 2**: No dependency whose purpose is to wrap the vendor's API or to provide MCP tools for it.
 - **Invariant 3**: Vendor credentials are sent as headers, never in a URL.
 - **Invariant 4**: Every upstream fact a connector relies on is cited from the vendor's documentation in the connector design doc, with the date checked.

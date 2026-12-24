@@ -21,7 +21,7 @@
 
 ## Dependencies
 
-<!-- Required if package.json or the lockfile changes: package, exact version, why, what was checked. Otherwise write "none". -->
+<!-- Required if pyproject.toml, uv.lock or the Dockerfile changes: package, exact version, why, what was checked. Otherwise write "none". -->
 
 none
 

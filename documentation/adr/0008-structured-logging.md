@@ -16,7 +16,7 @@ All logging goes through one `logEvent(name, fields)` helper. It emits each even
 
 ## Invariants
 
-- **Invariant 1**: No `console.log`, `console.error` or equivalent in `core/` or `connectors/` outside the logging helper (enforced by lint).
+- **Invariant 1**: No `print` or equivalent in `core/` or `connectors/` outside the logging helper (enforced by lint).
 - **Invariant 2**: Every tool call emits `event=tool_called` and `event=tool_completed` with `tool`, `duration_ms`, `outcome` and, on failure, `code`.
 - **Invariant 3**: No log line contains an API key, a bearer token, an `Authorization` or vendor credential headers, a query string typed by the user, or item content at the default level.
 - **Invariant 4**: Start-up emits `event=server_started` with version, auth mode and whether the upstream credential is read-only.

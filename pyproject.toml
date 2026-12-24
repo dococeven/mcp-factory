@@ -1,0 +1,94 @@
+[project]
+name = "mcp-factory"
+version = "0.0.0"
+description = "Small self-hosted remote MCP servers"
+# The same version as .python-version.
+requires-python = "==3.14.11"
+# Runtime dependencies are introduced by CVN-N016-EA-S03 (ADR-0006).
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "import-linter==2.18",
+  "mypy==2.5.0",
+  "pytest==9.2.0",
+  "pytest-cov==7.1.0",
+  "ruff==0.17.8",
+]
+
+[tool.uv]
+required-version = "==0.14.0"
+package = false
+# Wheels only: no package runs its own code while being installed (ADR-0006).
+no-build = true
+
+[tool.ruff]
+line-length = 110
+# scripts/ runs with the owner's system Python, older than the pinned one.
+extend-exclude = ["scripts"]
+
+[tool.ruff.lint]
+select = [
+  "E", "F", "W", "I", "UP", "RUF",
+  "ANN",     # every function is typed
+  "ASYNC",   # no blocking call in async code
+  "B",
+  "BLE",     # no blind except (ADR-0007)
+  "INP",     # a folder without __init__.py escapes the import contracts (ADR-0014)
+  "S",       # security, including S110: no swallowed exception (ADR-0007)
+  "T20",     # no print (ADR-0008)
+  "TID251",  # banned modules, below
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/test_*.py" = ["S101"]
+
+[tool.ruff.lint.flake8-bandit]
+# Also refuses "except ValueError: pass", which S110 ignores by default.
+check-typed-exception = true
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"importlib".msg = "a dynamic import escapes the import contracts (ADR-0014)"
+
+[tool.mypy]
+files = ["core", "connectors"]
+strict = true
+warn_unreachable = true
+explicit_package_bases = true
+enable_error_code = ["possibly-undefined", "truthy-bool", "unused-awaitable"]
+
+[tool.pytest]
+strict = true
+testpaths = ["core", "connectors"]
+pythonpath = ["."]
+# A test without a marker runs in the fast tier, so a forgotten marker cannot hide it.
+markers = ["integration: uses the in-process fake upstream (medium tier)"]
+
+[tool.coverage.run]
+source = ["core", "connectors"]
+branch = true
+omit = ["**/test_*.py"]
+
+[tool.coverage.report]
+# Raised by CVN-N016-EA-S03 with the first application code.
+fail_under = 0
+
+[tool.importlinter]
+root_packages = ["core", "connectors"]
+
+[[tool.importlinter.contracts]]
+name = "core never imports a connector (ADR-0014)"
+type = "forbidden"
+source_modules = ["core"]
+forbidden_modules = ["connectors"]
+
+[[tool.importlinter.contracts]]
+name = "a connector imports only itself and core (ADR-0014)"
+type = "independence"
+modules = ["connectors.*"]
+# The registry loads the connectors, the entry point reads the registry.
+ignored_imports = [
+  "connectors.registry -> connectors.**",
+  "connectors.main -> connectors.registry",
+]
+unmatched_ignored_imports_alerting = "none"

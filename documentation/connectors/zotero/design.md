@@ -47,7 +47,7 @@ The server implements authentication as a small pluggable layer with two modes, 
 
 Notes for `oauth` mode:
 
-- The current MCP TypeScript SDK treats its built-in authorization-server helpers as legacy and recommends a dedicated identity provider. **Verified.** Do not build an authorization server in this project.
+- The current MCP TypeScript SDK treats its built-in authorization-server helpers as legacy and recommends a dedicated identity provider. **Verified for the TypeScript SDK; to be checked again for the Python SDK in `CVN-N016-EA-S03`.** Do not build an authorization server in this project.
 - The "use your own OAuth client" option means the identity provider does not need to support dynamic registration: a pre-registered public client with PKCE is enough. Read Claude's "Authentication for connectors" page for the exact redirect URI and requirements before choosing a provider.
 - Which identity provider to use is an open decision (section 9).
 
