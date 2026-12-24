@@ -17,8 +17,8 @@ set -euo pipefail
 
 # Paths for which G3 requires a plan dossier.
 CODE_RE='^(core/|connectors/|templates/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/|scripts/guardrails/|scripts/tests/test_guardrails\.py$)'
-# Paths for which G5 requires a committee pr_review session.
-SENSITIVE_RE='^(core/(auth|config|observability|server|http)/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/|scripts/guardrails/|scripts/tests/test_guardrails\.py$)'
+# Paths for which G5 requires a committee pr_review session (ADR-0012, invariant 3: all of core/).
+SENSITIVE_RE='^(core/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/|scripts/guardrails/|scripts/tests/test_guardrails\.py$)'
 STORY_RE='CVN-N[0-9]+-E[A-Z]+-S[0-9]+'
 
 : "${BASE_SHA:?BASE_SHA is required}"
