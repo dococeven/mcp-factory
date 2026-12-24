@@ -4,16 +4,29 @@ version = "0.0.0"
 description = "Small self-hosted remote MCP servers"
 # The same version as .python-version.
 requires-python = "==3.14.11"
-# Runtime dependencies are introduced by CVN-N016-EA-S03 (ADR-0006).
-dependencies = []
+# Why each one is here: ADR-0018.
+dependencies = [
+  "mcp==2.4.1",
+  "opentelemetry-api==1.46.2",
+  "opentelemetry-exporter-otlp-proto-http==1.46.2",
+  "opentelemetry-proto==1.46.2",
+  "opentelemetry-sdk==1.46.2",
+  "protobuf==7.37.1",
+  "pydantic==2.14.4",
+  "requests==2.34.2",
+  "uvicorn==0.58.0",
+]
 
 [dependency-groups]
 dev = [
+  "anyio==4.16.0",
+  "httpx2==2.18.2",
   "import-linter==2.18",
   "mypy==2.5.0",
   "pytest==9.2.0",
   "pytest-cov==7.1.0",
   "ruff==0.17.8",
+  "types-protobuf==7.37.0.20261223",
 ]
 
 [tool.uv]
@@ -42,6 +55,7 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "**/test_*.py" = ["S101"]
+"core/testing/**" = ["S101"]
 
 [tool.ruff.lint.flake8-bandit]
 # Also refuses "except ValueError: pass", which S110 ignores by default.
@@ -51,7 +65,7 @@ check-typed-exception = true
 "importlib".msg = "a dynamic import escapes the import contracts (ADR-0014)"
 
 [tool.mypy]
-files = ["core", "connectors"]
+files = ["core", "connectors", "conftest.py"]
 strict = true
 warn_unreachable = true
 explicit_package_bases = true
@@ -59,6 +73,8 @@ enable_error_code = ["possibly-undefined", "truthy-bool", "unused-awaitable"]
 
 [tool.pytest]
 strict = true
+anyio_mode = "auto"
+filterwarnings = ["error"]
 testpaths = ["core", "connectors"]
 pythonpath = ["."]
 # A test without a marker runs in the fast tier, so a forgotten marker cannot hide it.
@@ -67,11 +83,11 @@ markers = ["integration: uses the in-process fake upstream (medium tier)"]
 [tool.coverage.run]
 source = ["core", "connectors"]
 branch = true
-omit = ["**/test_*.py"]
+omit = ["**/test_*.py", "core/testing/*"]
 
 [tool.coverage.report]
-# Raised by CVN-N016-EA-S03 with the first application code.
-fail_under = 0
+fail_under = 90
+show_missing = true
 
 [tool.importlinter]
 root_packages = ["core", "connectors"]
@@ -86,9 +102,11 @@ forbidden_modules = ["connectors"]
 name = "a connector imports only itself and core (ADR-0014)"
 type = "independence"
 modules = ["connectors.*"]
-# The registry loads the connectors, the entry point reads the registry.
+# The registry loads the connectors, the entry point reads the registry, and both have a test.
 ignored_imports = [
   "connectors.registry -> connectors.**",
   "connectors.main -> connectors.registry",
+  "connectors.test_registry -> connectors.registry",
+  "connectors.test_main -> connectors.main",
 ]
 unmatched_ignored_imports_alerting = "none"

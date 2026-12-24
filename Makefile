@@ -46,8 +46,9 @@ security:
 	uv audit --locked --preview-features audit-command
 	pre-commit run detect-secrets --all-files
 
+# Reads .env. Needs a collector: without one the server exits (observability/README.md).
 run-local:
-	@echo "event=run_local_refused reason=no_connector_until_S03" >&2; exit 2
+	CONNECTOR="$${CONNECTOR:?CONNECTOR required}" BUILD_SHA="$$(git rev-parse HEAD)" $(RUN) --env-file .env python -m connectors.main
 
 image:
 	docker build --build-arg CONNECTOR="$${CONNECTOR:?CONNECTOR required}" -t "mcp-$$CONNECTOR:local" .

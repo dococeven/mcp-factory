@@ -35,23 +35,21 @@ mcp-zotero pod  ──HTTPS──▶  api.zotero.org
 Claude offers these options when a custom connector is added (**verified**, Claude connector documentation):
 
 - **OAuth** ("Sign in now" or "Sign in when needed"). Claude identifies itself with a Client ID Metadata Document hosted by Anthropic (recommended), with Dynamic Client Registration, or with a client ID the owner pre-registered at the authorization server.
-- **No sign-in + request headers.** A fixed credential (for example `Authorization: Bearer <token>`) that Claude stores and sends on every request. This feature is in beta and limited to some organizations; if the "Request headers" section does not appear in the dialog, it is not available.
+- **No sign-in + request headers.** A fixed credential (for example `Authorization: Bearer <token>`) that Claude stores and sends on every request. Available on every plan according to the documentation read on 24 December 2026.
 - Authentication settings cannot be edited after the connector is added; it must be removed and re-added.
 
-The server implements authentication as a small pluggable layer with two modes, selected by configuration:
+The server implements `token` mode. `oauth` is a design option only: it is refused at start-up until a Story needs it (section 9).
 
-| Mode | When | Behaviour |
+| Mode | Status | Behaviour |
 |---|---|---|
-| `token` | The owner's account shows "Request headers" | Compare the bearer token to a long random secret, in constant time. 401 with a `WWW-Authenticate: Bearer` challenge otherwise. |
-| `oauth` | Otherwise | Act as an OAuth **resource server**: validate access tokens issued by an external authorization server (issuer, audience, signature via JWKS, expiry), and publish RFC 9728 protected resource metadata. |
+| `token` | implemented | Compare the bearer token to a long random secret, in constant time. 401 with a `WWW-Authenticate: Bearer` challenge otherwise. |
+| `oauth` | not implemented | Act as an OAuth **resource server**: validate access tokens issued by an external authorization server (issuer, audience, signature via JWKS, expiry), and publish RFC 9728 protected resource metadata. |
 
 Notes for `oauth` mode:
 
-- The current MCP TypeScript SDK treats its built-in authorization-server helpers as legacy and recommends a dedicated identity provider. **Verified for the TypeScript SDK; to be checked again for the Python SDK in `CVN-N016-EA-S03`.** Do not build an authorization server in this project.
+- The MCP Python SDK can still embed an authorization server, but says that new servers should not use it; its documented path is a resource server in front of a separate authorization server. **Verified on 24 December 2026.** Do not build an authorization server in this project.
 - The "use your own OAuth client" option means the identity provider does not need to support dynamic registration: a pre-registered public client with PKCE is enough. Read Claude's "Authentication for connectors" page for the exact redirect URI and requirements before choosing a provider.
 - Which identity provider to use is an open decision (section 9).
-
-Implement `token` mode first. It is also what local development and tests use.
 
 ## 4. Configuration
 
@@ -61,13 +59,12 @@ All configuration through environment variables (or files for secrets). Names ar
 |---|---|
 | `ZOTERO_API_KEY` or `ZOTERO_API_KEY_FILE` | Zotero Web API key. Start with a key that has library read access only. |
 | `ZOTERO_USER_ID` | Numeric Zotero user ID. Can be discovered from the key at start-up instead. |
-| `AUTH_MODE` | `token` or `oauth`. No default: the server refuses to start without it. |
+| `AUTH_MODE` | `token`. No default: the server refuses to start without it. |
 | `AUTH_TOKEN` or `AUTH_TOKEN_FILE` | Shared secret for `token` mode. Reject values shorter than 32 characters. |
-| `OAUTH_ISSUER`, `OAUTH_AUDIENCE`, `OAUTH_JWKS_URL` | For `oauth` mode. |
 | `PUBLIC_BASE_URL` | Public HTTPS URL of the server, used in metadata. Never committed. |
-- Observability (ADR-0013), all required: `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (or `_FILE` variant for the credential), `OTEL_SERVICE_NAME`; `OBS_STARTUP_TIMEOUT_S`, `OBS_FAIL_CLOSED_AFTER_S`. The process exits at start-up if the first export is not accepted.
 | `PORT` | Internal listening port. |
-| `LOG_LEVEL` | `info` by default. |
+
+Observability (ADR-0013): `OTEL_EXPORTER_OTLP_ENDPOINT`, `OBS_STARTUP_TIMEOUT_S` and `OBS_FAIL_CLOSED_AFTER_S` are required; `OTEL_EXPORTER_OTLP_HEADERS` (or its `_FILE` variant) is optional. The process exits at start-up if the first export is not accepted.
 
 At start-up the server checks the Zotero key's permissions (the API exposes the current key's access rights: library, files, notes, write — **verified** that these four rights exist) and logs, without the key, whether it is read-only.
 
@@ -125,7 +122,7 @@ Behaviour common to all tools:
 
 ## 9. Open decisions (owner)
 
-1. **Auth mode:** `token` if the owner's Claude account shows "Request headers"; otherwise `oauth`, and then which identity provider.
+1. **Auth mode:** decided on 24 December 2026: `token`. `oauth` is not implemented (first plan of `CVN-N016-EA-S03`, decision D1).
 2. **Tunnel (fallback target only, see ADR-0015):** Tailscale Funnel (no domain needed; beta; public `ts.net` address) or Cloudflare Tunnel (needs a domain whose DNS is on Cloudflare).
 3. **License** of this public repository.
 4. **Add by DOI** route for lot 2.
@@ -150,6 +147,6 @@ Behaviour common to all tools:
 - Claude, build an MCP server: https://claude.com/docs/connectors/building/index.md
 - Claude, authentication for connectors: https://claude.com/docs/connectors/building/authentication.md
 - MCP Python SDK: https://py.sdk.modelcontextprotocol.io/
-- MCP TypeScript SDK, authorization (source of the statement above on authorization servers, to be checked again for Python): https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization
+- MCP Python SDK, authorization (source of the statement above on authorization servers): https://py.sdk.modelcontextprotocol.io/v2/run/authorization/
 - Tailscale Funnel: https://tailscale.com/docs/features/tailscale-funnel
 - Tailscale Docker parameters: https://tailscale.com/docs/features/containers/docker/docker-params

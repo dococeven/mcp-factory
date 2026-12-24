@@ -59,7 +59,7 @@ Checked on 2026-12-24. "Measured" means run on Python 3.14.11 with the versions 
 | M9 | The low-level server does not check arguments nor tool names: unknown fields and an unknown tool both reach the handler | `core` does both |
 | M10 | Pydantic ignores unknown fields by default, a strict model accepts a loose nested model, and its messages quote the refused value | Schemas checked at load at every level; messages never forwarded |
 | M11 | In strict mode, dates and enumerations sent as JSON text are refused by `model_validate` and accepted by `model_validate_json`; `"1"` for an integer is refused by both | Inputs are validated as JSON |
-| M12 | uvicorn catches `SIGTERM` and raises it again once stopped: the process died before our own shutdown ended | `core` handles the signals (4.7) |
+| M12 | uvicorn catches `SIGTERM` and raises it again once stopped: without a handler of our own, the process died before its shutdown ended | `core` handles the signals (4.7) |
 | M13 | After `SIGTERM`, a running call is finished and answered | Used as is |
 | M14 | Both protocol generations work with the official client. GET and DELETE give 405, a body over the limit 413, a bad `Origin` 403, a bad `Host` 421 | Used as is |
 | M15 | The exporter's HTTP library reads proxy variables and `.netrc`, which may replace the authorization header | Turned off (`trust_env = False`) |
@@ -98,7 +98,7 @@ The reply is read by a response hook on the `requests` session given to the expo
 - **Closed**: `/mcp` answers 503 to authenticated requests and no tool code starts. `export_degraded` goes to stdout; `export_recovered` is exported on reopening.
 - **`/healthz`**: 503 until the start-up confirmation, then 200 with the export state, so that the cluster does not restart a healthy process. Not routed from the internet (ADR-0015).
 
-The worker thread writes the gate and the event loop reads it: a lock protects its two values.
+The worker thread passes each export result to the event loop, which alone reads and writes the gate: no lock is needed.
 
 ### 4.2 Files
 
