@@ -8,7 +8,10 @@
 
 - **Story**: `CVN-N<nnn>-E<x>-S<nn>` · `wp#<n>`
 - **Plan dossier**: `documentation/reviews/<file>-plan.md` (verdict: PASSED on YYYY-MM-DD)
-- **Committee session**: `<8 hex>` (reviewed at `<40-hex head SHA>`) (pr_review, required for the sensitive paths of `scripts/guardrails/check.sh`; otherwise "n/a"). Valid only for that exact head: any later commit, including a merge from `main`, needs a new review; a body edit does not.
+- **Committee session**: `<8 hex>` (reviewed at `<40-hex head SHA>`)
+
+  <!-- pr_review, required for the sensitive paths of scripts/guardrails/check.sh; otherwise write "n/a". Keep nothing after the parenthesis (G5). Valid only for that exact head: any later commit, including a merge from main, needs a new review; a body edit does not. -->
+
 - **ADRs touched**: `ADR-<NNNN>` (new or modified, otherwise "none")
 - **Closes**: #<issue>
 

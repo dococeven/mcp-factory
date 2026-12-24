@@ -32,21 +32,21 @@ Read-only; run from a clone after any settings change, and paste the output in t
 
 ```bash
 ID=$(gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name=="protect-main") | .id')
-gh api repos/{owner}/{repo}/rulesets/$ID --jq '{enforcement, bypass_actors, rules: [.rules[].type]}'
+gh api repos/{owner}/{repo}/rulesets/$ID --jq '{target, enforcement, conditions, bypass_actors, rules: [.rules[].type]}'
 gh api repos/{owner}/{repo}/rulesets/$ID --jq '.rules[] | select(.type=="required_status_checks") | .parameters'
 gh api repos/{owner}/{repo}/private-vulnerability-reporting --jq .enabled
 gh api repos/{owner}/{repo}/actions/variables --jq '[.variables[].name]'
-gh api repos/{owner}/{repo}/collaborators --jq '[.[].login]'
+gh api repos/{owner}/{repo}/collaborators --jq "[.[].login] == [\"$(gh repo view --json owner --jq .owner.login)\"]"
 gh api repos/{owner}/{repo}/commits/<PR head SHA>/check-runs --jq '[.check_runs[].name] | unique'
 ```
 
 Expected:
 
-1. `enforcement` is `active`, `bypass_actors` is `[]`, and the rules include `deletion`, `non_fast_forward`, `required_linear_history`, `pull_request` and `required_status_checks`.
+1. `target` is `branch`, `conditions.ref_name.include` is `["~DEFAULT_BRANCH"]` (the default branch is `main`) with no exclusion, `enforcement` is `active`, `bypass_actors` is `[]`, and the rules include `deletion`, `non_fast_forward`, `required_linear_history`, `pull_request` and `required_status_checks`.
 2. `strict_required_status_checks_policy` is `true`, and `required_status_checks` lists exactly `qa`, `repo-hygiene` and `guardrails`, each with the GitHub Actions `integration_id`.
 3. Private vulnerability reporting is `true`.
 4. No `GUARDRAILS_KILL_SWITCH` among the variables.
-5. The only collaborator is the owner.
+5. `true`: the only collaborator is the owner (the comparison is local; no login is printed or posted).
 6. The check-run names of a PR head include the three required contexts, spelled the same.
 
 Before changing the ruleset, export it as the rollback baseline: `gh api repos/{owner}/{repo}/rulesets/$ID > ruleset-before.json`.

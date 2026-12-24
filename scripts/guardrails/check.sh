@@ -16,9 +16,9 @@
 set -euo pipefail
 
 # Paths for which G3 requires a plan dossier.
-CODE_RE='^(core/|connectors/|templates/|deploy/|Dockerfile|compose[^/]*\.ya?ml$|\.github/|scripts/guardrails/|scripts/tests/test_guardrails\.py$)'
+CODE_RE='^(core/|connectors/|templates/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/|scripts/guardrails/|scripts/tests/test_guardrails\.py$)'
 # Paths for which G5 requires a committee pr_review session.
-SENSITIVE_RE='^(core/(auth|config|observability|server|http)/|deploy/|Dockerfile|compose[^/]*\.ya?ml$|\.github/|scripts/guardrails/|scripts/tests/test_guardrails\.py$)'
+SENSITIVE_RE='^(core/(auth|config|observability|server|http)/|deploy/|Dockerfile|compose.*\.ya?ml|\.github/|scripts/guardrails/|scripts/tests/test_guardrails\.py$)'
 STORY_RE='CVN-N[0-9]+-E[A-Z]+-S[0-9]+'
 
 : "${BASE_SHA:?BASE_SHA is required}"
@@ -40,12 +40,25 @@ if [ "$KILL_SWITCH" = "1" ]; then
   exit 0
 fi
 
-# Drop HTML comments and fenced code blocks: markers inside them never count.
+# Drop HTML comments and fenced code blocks: markers inside them never count. A fence closes only
+# on a line of the same character, at least as long, with nothing after it (CommonMark); a `<!--`
+# inside an inline code span is literal text.
 strip_md() {
   awk '
+    function fence(s,   c, n) {
+      sub(/^[ \t]*/, "", s); c = substr(s, 1, 1)
+      if (c != "`" && c != "~") return ""
+      n = 0; while (substr(s, n + 1, 1) == c) n++
+      if (n < 3) return ""
+      rest = substr(s, n + 1); return c n
+    }
     { line = $0; sub(/\r$/, "", line) }
-    infence { if (line ~ /^[ \t]*(```|~~~)/) infence = 0; next }
-    !incomment && line ~ /^[ \t]*(```|~~~)/ { infence = 1; next }
+    infence {
+      f = fence(line)
+      if (f != "" && substr(f, 1, 1) == fch && substr(f, 2) + 0 >= flen && rest ~ /^[ \t]*$/) infence = 0
+      next
+    }
+    !incomment && (f = fence(line)) != "" { fch = substr(f, 1, 1); flen = substr(f, 2) + 0; infence = 1; next }
     {
       out = ""
       while (length(line) > 0) {
@@ -54,28 +67,32 @@ strip_md() {
           line = substr(line, i + 3); incomment = 0
         } else {
           i = index(line, "<!--"); if (i == 0) { out = out line; line = ""; break }
-          out = out substr(line, 1, i - 1); line = substr(line, i + 4); incomment = 1
+          pre = out substr(line, 1, i - 1); tmp = pre
+          if (gsub(/`/, "`", tmp) % 2 == 1) { out = pre "<!--"; line = substr(line, i + 4); continue }
+          out = pre; line = substr(line, i + 4); incomment = 1
         }
       }
       print out
     }'
 }
 
-has_label() { printf '%s' "$PR_LABELS" | grep -qE "(^|,)$1(,|$)"; }
+has_label() { grep -qE "(^|,)$1(,|$)" <<<"$PR_LABELS"; }
 
-CHANGED="$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")"
+# NUL-separated and unquoted, so that unusual file names are matched as they are. Every pattern is
+# anchored at the start of the path, so a name containing a newline keeps its prefix on its first line.
+CHANGED="$(git -c core.quotePath=false diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" | tr '\0' '\n')"
 BODY_CLEAN="$(printf '%s\n' "$PR_BODY" | strip_md)"
 STORY_ID="$(printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" | grep -oE "$STORY_RE" | head -1 || true)"
 
 g1() {
-  printf '%s' "$PR_TITLE" | grep -qE '^(fix|feat|docs|refactor|test|chore|perf|ci|build|style)(\([^)]+\))?: .+' && return 0
+  grep -qE '^(fix|feat|docs|refactor|test|chore|perf|ci|build|style)(\([^)]+\))?: .+' <<<"$PR_TITLE" && return 0
   echo "::error::G1 — title must be a conventional commit, e.g. feat(CVN-N001-EA-S02): add zotero_search_items"
   return 1
 }
 
 g2() {
   if has_label docs || has_label chore || has_label trivial; then return 0; fi
-  printf '%s\n%s' "$PR_TITLE" "$PR_BODY" | grep -qE 'CVN-N[0-9]+(-E[A-Z]+)?-S[0-9]+' && return 0
+  grep -qE 'CVN-N[0-9]+(-E[A-Z]+)?-S[0-9]+' <<<"$PR_TITLE"$'\n'"$PR_BODY" && return 0
   echo "::error::G2 — reference the Story id (CVN-N<nnn>-E<x>-S<nn>), or label the PR docs/chore/trivial"
   return 1
 }
@@ -86,12 +103,12 @@ verdict_ok() {
   local lines
   lines="$(git show "$HEAD_SHA:$1" 2>/dev/null | strip_md | grep -E '^\*\*Verdict\*\*:' || true)"
   [ -n "$lines" ] && [ "$(printf '%s\n' "$lines" | wc -l | tr -d ' ')" = "1" ] || return 1
-  printf '%s\n' "$lines" | grep -qE '^\*\*Verdict\*\*: (`PASSED`|PASSED)( |$)' || return 1
-  printf '%s\n' "$lines" | grep -qE '\*\*Committee session\*\*: `?[0-9a-f]{8}`?( |$)'
+  grep -qE '^\*\*Verdict\*\*: (`PASSED`|PASSED)( ·|[[:space:]]*$)' <<<"$lines" || return 1
+  grep -qE '\*\*Committee session\*\*: `?[0-9a-f]{8}`?( |$)' <<<"$lines"
 }
 
 g3() {
-  printf '%s\n' "$CHANGED" | grep -qE "$CODE_RE" || return 0
+  grep -qE "$CODE_RE" <<<"$CHANGED" || return 0
   if [ -z "$STORY_ID" ]; then
     echo "::error::G3 — code or infrastructure change without a Story id in the title or body"
     return 1
@@ -116,7 +133,7 @@ g3() {
 }
 
 g4() {
-  printf '%s\n' "$CHANGED" | grep -qE '^(package\.json|package-lock\.json|Dockerfile)$' || return 0
+  grep -qE '^(package\.json|package-lock\.json|Dockerfile)$' <<<"$CHANGED" || return 0
   local section
   section="$(printf '%s\n' "$PR_BODY" | awk '/^## Dependencies/{f=1;next} /^## /{f=0} f' | grep -vE '^\s*(<!--.*-->)?\s*$' | grep -viE '^\s*none\s*$' || true)"
   [ -n "$section" ] && return 0
@@ -126,7 +143,7 @@ g4() {
 
 # Exactly one session line; the review is valid only for the exact head commit reviewed.
 g5() {
-  printf '%s\n' "$CHANGED" | grep -qE "$SENSITIVE_RE" || return 0
+  grep -qE "$SENSITIVE_RE" <<<"$CHANGED" || return 0
   local lines line reviewed
   lines="$(printf '%s\n' "$BODY_CLEAN" | grep -E '^(- )?(\*\*)?Committee session(\*\*)?:' || true)"
   if [ -z "$lines" ] || [ "$(printf '%s\n' "$lines" | wc -l | tr -d ' ')" != "1" ]; then
@@ -134,7 +151,7 @@ g5() {
     return 1
   fi
   line="$(printf '%s' "$lines" | sed -E 's/[[:space:]]+$//')"
-  if ! printf '%s\n' "$line" | grep -qE '^(- )?(\*\*)?Committee session(\*\*)?: `?[0-9a-f]{8}`? \(reviewed at `?[0-9a-f]{40}`?\)$'; then
+  if ! grep -qE '^(- )?(\*\*)?Committee session(\*\*)?: `?[0-9a-f]{8}`? \(reviewed at `?[0-9a-f]{40}`?\)$' <<<"$line"; then
     echo "::error::G5 — malformed session line; expected 'Committee session: <8 lower-case hex> (reviewed at <40 lower-case hex>)'"
     return 1
   fi
@@ -146,7 +163,7 @@ g5() {
 }
 
 g6() {
-  if printf '%s\n%s' "$PR_TITLE" "$PR_BODY" | grep -qiE 'https?://[^ )]*(/work_packages/|/projects/[^ )]*/(roadmap|meetings|work_packages)|/api/v3/)'; then
+  if grep -qiE 'https?://[^ )]*(/work_packages/|/projects/[^ )]*/(roadmap|meetings|work_packages)|/api/v3/)' <<<"$PR_TITLE"$'\n'"$PR_BODY"; then
     echo "::error::G6 — the PR links to the tracker. Edit the PR: identifiers only (Story id, wp#<n>, meeting#<n>)"
     return 1
   fi

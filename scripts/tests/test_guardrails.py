@@ -115,6 +115,14 @@ class GuardrailsTest(unittest.TestCase):
         head = self.repo.commit("c", {"deploy/chart/values.yaml": "a: 2\n"})
         self.assertResult(self.repo.run(head, body=session(head)), "fail", "G3")
 
+    def test_large_inputs_do_not_skip_a_guard(self) -> None:
+        # More than a 64 KiB pipe buffer of changed paths, with an early match (no SIGPIPE skip).
+        files = {f"deploy/chart/{'x' * 60}-{i:04d}.yaml": "a\n" for i in range(1500)}
+        head = self.repo.commit("many", files)
+        self.assertResult(self.repo.run(head, body=session(head)), "fail", "G3")
+        link = "https://" + "tracker.example.invalid" + "/work_" + "packages/1"
+        self.assertResult(self.repo.run(head, body=link + "\n" + "y" * 200_000), "fail", "G3,G5,G6")
+
     # 3
     def test_rename_out_of_deploy_and_deletion_are_gated(self) -> None:
         self.repo.git("mv", "deploy/chart/values.yaml", "elsewhere.yaml")
@@ -124,6 +132,12 @@ class GuardrailsTest(unittest.TestCase):
         self.addCleanup(repo.close)
         deleted = repo.commit("delete", {"deploy/chart/values.yaml": None})
         self.assertResult(repo.run(deleted), "fail", "G3,G5")
+        for name in ("deploy/é.yaml", 'deploy/a"b.yaml', "deploy/a\\b.yaml"):
+            with self.subTest(name=name):
+                other = Repo()
+                self.addCleanup(other.close)
+                head = other.commit("odd name", {name: "a\n"})
+                self.assertResult(other.run(head), "fail", "G3,G5")
 
     # 4 (M1): core/authx/ is code (G3) but not sensitive (G5); deployment/ is neither.
     def test_look_alike_paths(self) -> None:
@@ -133,6 +147,8 @@ class GuardrailsTest(unittest.TestCase):
         self.assertResult(self.repo.run(head), "fail", "G3")
         head = self.repo.commit("c", {DOSSIER: dossier()})
         self.assertResult(self.repo.run(head), "pass")
+        head = self.repo.commit("c", {"compose/prod.yml": "x\n"})
+        self.assertResult(self.repo.run(head), "fail", "G5")
 
     # 5
     def test_one_story_dossier_passed_with_session_passes_g3(self) -> None:
@@ -163,6 +179,7 @@ class GuardrailsTest(unittest.TestCase):
     def test_unfilled_or_negative_verdicts_fail_g3(self) -> None:
         for verdict in (
             "**Verdict**: `PASSED | REJECTED` · **Date**: YYYY-MM-DD · **Committee session**: `66f4efb3`",
+            "**Verdict**: PASSED | REJECTED · **Committee session**: `66f4efb3`",
             "**Verdict**: `REJECTED` · **Committee session**: `66f4efb3`",
             "**Verdict**: NOT PASSED · **Committee session**: `66f4efb3`",
             "**Verdict**: `PASSED` · **Date**: 2026-12-24 · **Committee session**: `<8 hex>`",
@@ -184,6 +201,16 @@ class GuardrailsTest(unittest.TestCase):
     def test_verdict_only_in_comment_or_code_block_fails_g3(self) -> None:
         self.assertDossierRejected("<!--\n" + PASSED + "\n-->")
         self.assertDossierRejected("```\n" + PASSED + "\n```")
+
+    def test_nested_fences_and_inline_comment_markers_keep_later_lines(self) -> None:
+        nested = ["~~~text\n```\n~~~\n", "````\n```\n````\n", "The `<!--` marker opens a comment.\n"]
+        for extra in nested:
+            with self.subTest(extra=extra):
+                head = self.repo.commit("c", {"core/x.ts": extra, DOSSIER: dossier(extra=extra)})
+                self.assertResult(self.repo.run(head), "pass")
+        head = self.sensitive_head()
+        body = "Mentions `<!--` in code.\n\n" + session(head)
+        self.assertResult(self.repo.run(head, body=body), "pass")
 
     # 10
     def test_sensitive_change_without_session_fails_g5(self) -> None:
@@ -244,7 +271,8 @@ class GuardrailsTest(unittest.TestCase):
         for body in ("no waiver section", "## Waiver\n\n<!-- why -->\n\n## Next\n"):
             with self.subTest(body=body):
                 self.assertResult(self.repo.run(head, body=body, labels="guardrails-waiver"), "fail", "G3")
-        body = "## Waiver\n\nreason\n\nsee https://tracker.example.invalid/work_packages/1"
+        link = "https://" + "tracker.example.invalid" + "/work_" + "packages/1"
+        body = f"## Waiver\n\nreason\n\nsee {link}"
         self.assertResult(self.repo.run(head, body=body, labels="guardrails-waiver"), "fail", "G3,G6")
 
     # 17
