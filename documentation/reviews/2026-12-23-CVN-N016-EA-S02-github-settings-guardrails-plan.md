@@ -135,3 +135,5 @@ ADR-0006: no dependency, Actions stay pinned; the script uses bash and git only.
 **Blockers**: None.
 
 **Owner decision**: accepted. `ea22fbe1` is the id of the owner's independent manual review of revision 5, following automated committee sessions `69fbb62f` and `38509287`; it is not recorded in the automated committee system, and no meeting was held. Two corrections are applied at implementation, with no new revision: M1, test 4 expects `core/authx/x` to be code (G3) but not sensitive (G5), and `deployment/x` neither; M2, GitHub does not guarantee that concurrent runs finish in event order, so §3.b and check 22 check the final result against the current PR body, and the owner makes a last explicit body edit and waits for its run before merging when in doubt.
+
+**Exception (owner, 2026-12-24)**: for `CVN-N016-EA-S02` only, the owner accepts the manual review `ea22fbe1` as the plan review although it is not logged as a meeting, which `STORY_WORKFLOW.md` and ADR-0012 otherwise require. It sets no precedent: later plan reviews are logged as meetings.
