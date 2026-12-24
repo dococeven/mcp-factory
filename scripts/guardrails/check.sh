@@ -104,7 +104,18 @@ has_label() { grep -qE "(^|,)$1(,|$)" <<<"$PR_LABELS"; }
 # a newline inside a name becomes "?".
 CHANGED="$(git -c core.quotePath=false diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" | tr '\n\0' '?\n')"
 BODY_CLEAN="$(printf '%s\n' "$PR_BODY" | strip_md)"
-STORY_ID="$(printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" | grep -oE "$STORY_RE" | head -1 || true)"
+
+# The Story is named by the title and the body's **Story** field; without either, by the body.
+STORY_IDS="$({ printf '%s\n' "$PR_TITLE"; printf '%s\n' "$BODY_CLEAN" | grep -E '^(- )?\*\*Story\*\*:' || true; } | grep -oE "$STORY_RE" | sort -u || true)"
+[ -n "$STORY_IDS" ] || STORY_IDS="$(printf '%s\n' "$BODY_CLEAN" | grep -oE "$STORY_RE" | sort -u || true)"
+STORY_ID=""
+if [ "$(grep -c . <<<"$STORY_IDS" || true)" = "1" ]; then STORY_ID="$STORY_IDS"; fi
+
+# Non-blank lines of the visible body section titled exactly "## $1".
+section() {
+  awk -v title="## $1" '{ t = $0; sub(/[ \t]+$/, "", t) } t == title { f = 1; next } /^## / { f = 0 } f' <<<"$BODY_CLEAN" |
+    grep -vE '^[[:space:]]*$' || true
+}
 
 g1() {
   grep -qE '^(fix|feat|docs|refactor|test|chore|perf|ci|build|style)(\([^)]+\))?: .+' <<<"$PR_TITLE" && return 0
@@ -114,13 +125,21 @@ g1() {
 
 g2() {
   if has_label docs || has_label chore || has_label trivial; then return 0; fi
-  grep -qE 'CVN-N[0-9]+(-E[A-Z]+)?-S[0-9]+' <<<"$PR_TITLE"$'\n'"$PR_BODY" && return 0
-  echo "::error::G2 — reference the Story id (CVN-N<nnn>-E<x>-S<nn>), or label the PR docs/chore/trivial"
+  [ -n "$STORY_ID" ] && return 0
+  echo "::error::G2 — reference exactly one Story id (CVN-N<nnn>-E<x>-S<nn>) in the title or the **Story** field, or label the PR docs/chore/trivial; found: ${STORY_IDS:-none}" | tr '\n' ' '
+  echo
   return 1
 }
 
-# A dossier passes when, outside comments and code blocks, it has exactly one verdict line, which
-# reads PASSED and carries the 8-hex committee session id on the same line (ADR-0012).
+# A dossier passes when, outside comments and code blocks, its header (before the first section) has
+# exactly one Story line, naming the PR's Story, and it has exactly one verdict line, which reads
+# PASSED and carries the 8-hex committee session id on the same line (ADR-0012).
+story_ok() {
+  local lines
+  lines="$(git show "$HEAD_SHA:$1" 2>/dev/null | strip_md | awk '/^## /{f=1} !f' | grep -E '^\*\*Story\*\*:' || true)"
+  [ "$(grep -c . <<<"$lines" || true)" = "1" ] && grep -qE "^\*\*Story\*\*: (\`$STORY_ID\`|$STORY_ID)( |$)" <<<"$lines"
+}
+
 verdict_ok() {
   local lines
   lines="$(git show "$HEAD_SHA:$1" 2>/dev/null | strip_md | grep -E '^\*\*Verdict\*\*:' || true)"
@@ -132,7 +151,7 @@ verdict_ok() {
 g3() {
   grep -qE "$CODE_RE" <<<"$CHANGED" || return 0
   if [ -z "$STORY_ID" ]; then
-    echo "::error::G3 — code or infrastructure change without a Story id in the title or body"
+    echo "::error::G3 — code or infrastructure change without exactly one Story id in the title or the **Story** field"
     return 1
   fi
   # Candidates: plan dossiers changed by the PR or named in the body, present at the head.
@@ -149,6 +168,10 @@ g3() {
     echo "::error::G3 — expected exactly one plan dossier for $STORY_ID (in the diff or named in the body), found $count"
     return 1
   fi
+  if ! story_ok "$mine"; then
+    echo "::error::G3 — $mine: the header must have exactly one '**Story**:' line, naming $STORY_ID"
+    return 1
+  fi
   verdict_ok "$mine" && return 0
   echo "::error::G3 — $mine: the verdict line must read PASSED with the committee session id, once, after a blank line, outside comments and code blocks"
   return 1
@@ -156,9 +179,9 @@ g3() {
 
 g4() {
   grep -qE '^(package\.json|package-lock\.json|Dockerfile)$' <<<"$CHANGED" || return 0
-  local section
-  section="$(printf '%s\n' "$PR_BODY" | awk '/^## Dependencies/{f=1;next} /^## /{f=0} f' | grep -vE '^\s*(<!--.*-->)?\s*$' | grep -viE '^\s*none\s*$' || true)"
-  [ -n "$section" ] && return 0
+  local reasons
+  reasons="$(section Dependencies | grep -viE '^[[:space:]]*none[[:space:]]*$' || true)"
+  [ -n "$reasons" ] && return 0
   echo "::error::G4 — package.json, lockfile or Dockerfile changed: fill the '## Dependencies' section of the PR body"
   return 1
 }
@@ -206,7 +229,7 @@ case ",$FAILED," in
     echo "event=guardrails result=fail failed=$FAILED"
     exit 1 ;;
 esac
-WAIVER="$(printf '%s\n' "$PR_BODY" | awk '/^## Waiver/{f=1;next} /^## /{f=0} f' | strip_md | grep -vE '^[[:space:]]*$' || true)"
+WAIVER="$(section Waiver)"
 if has_label guardrails-waiver && [ -n "$WAIVER" ]; then
   echo "::warning::guardrails waived by label and '## Waiver' section; failed guards: $FAILED"
   summary "Guardrails waived by the owner (label guardrails-waiver and '## Waiver' section). Failed guards: $FAILED."

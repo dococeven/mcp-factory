@@ -31,8 +31,8 @@ GIT_ENV = {
 }
 
 
-def dossier(verdict: str = PASSED, extra: str = "") -> str:
-    return f"# Plan\n\n{extra}\n## Verdict\n\n{verdict}\n\n**Blockers**: none\n"
+def dossier(verdict: str = PASSED, extra: str = "", story: str = f"**Story**: `{STORY}` · **wp**: `wp#278`") -> str:
+    return f"# Plan\n\n{story}\n\n## 1. Goal\n\n{extra}\n## Verdict\n\n{verdict}\n\n**Blockers**: none\n"
 
 
 class Repo:
@@ -178,6 +178,40 @@ class GuardrailsTest(unittest.TestCase):
         code, out = repo.run(head)
         self.assertResult((code, out), "fail", "G3")
         self.assertIn("found 0", out)
+
+    def test_dossier_header_must_name_the_story_once(self) -> None:
+        other = "**Story**: `CVN-N016-EA-S01` · **wp**: `wp#277`"
+        mine = f"**Story**: `{STORY}` · **wp**: `wp#278`"
+        for story in (
+            other,
+            f"{mine}\n{other}",
+            f"{other} · see {STORY}",
+            f"**Story**: `{STORY}1`",
+            f"<!-- {mine} -->",
+            f"## 0. Late\n\n{mine}",
+            "No Story line.",
+        ):
+            with self.subTest(story=story):
+                head = self.repo.commit("c", {"core/x.ts": story, DOSSIER: dossier(story=story)})
+                code, out = self.repo.run(head)
+                self.assertResult((code, out), "fail", "G3")
+                self.assertIn("the header must have exactly one", out)
+
+    def test_story_id_is_complete_and_unambiguous(self) -> None:
+        head = self.repo.commit("c", {"documentation/x.md": "x\n"})
+        field = "- **Story**: `{}` · `wp#1`\n\nFollows CVN-N016-EA-S01."
+        for title, body, failed in (
+            ("feat: x", "", "G2"),
+            ("feat: x", "CVN-N016-S02", "G2"),
+            ("feat: x", "CVN-N016-EA-S01 and CVN-N016-EA-S02", "G2"),
+            (TITLE, field.format("CVN-N016-EA-S03"), "G2"),
+            (TITLE, field.format(STORY), "none"),
+            ("feat: x", field.format(STORY), "none"),
+            ("feat: x", f"Part of {STORY}.", "none"),
+        ):
+            with self.subTest(title=title, body=body):
+                result = "pass" if failed == "none" else "fail"
+                self.assertResult(self.repo.run(head, title=title, body=body), result, failed)
 
     def assertDossierRejected(self, verdict: str, extra: str = "") -> None:
         head = self.repo.commit("c", {"core/x.ts": verdict, DOSSIER: dossier(verdict, extra)})
@@ -334,6 +368,22 @@ class GuardrailsTest(unittest.TestCase):
         link = "https://" + "tracker.example.invalid" + "/work_" + "packages/1"
         body = f"## Waiver\n\nreason\n\nsee {link}"
         self.assertResult(self.repo.run(head, body=body, labels="guardrails-waiver"), "fail", "G3,G6")
+
+    def test_only_a_visible_exact_section_counts(self) -> None:
+        head = self.repo.commit("c", {"package.json": "{}\n", "core/x.ts": "x\n", DOSSIER: dossier()})
+        for title, labels, visible in (("Waiver", "guardrails-waiver", "waived"), ("Dependencies", "", "pass")):
+            section = f"## {title}\n\nzod 4.0.0: input schemas.\n"
+            for body in (
+                f"<!--\n{section}-->",
+                f"```markdown\n{section}```",
+                section.replace(title, f"{title} policy"),
+                section.replace("## ", "### "),
+                f"## {title}\n\n<!-- why -->\n",
+            ):
+                with self.subTest(body=body):
+                    self.assertResult(self.repo.run(head, body=body, labels=labels), "fail", "G4")
+            with self.subTest(visible=title):
+                self.assertResult(self.repo.run(head, body=section, labels=labels), visible, "G4" if labels else "none")
 
     # 17
     def test_waiver_with_reason_passes_with_warning(self) -> None:

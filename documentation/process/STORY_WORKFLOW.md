@@ -48,4 +48,6 @@ A PR that changes a path of `SENSITIVE_RE` in `scripts/guardrails/check.sh` need
 
 The dossier is reviewed by the expert committee (ADR-0012): `make committee ARGS="..."`, then `make meeting ARGS="..."`. The skill `committee-review` runs both and fills the verdict block. The question must list the decisions to validate; a vague question gives a vague verdict. A session costing more than 2 USD is flagged: tighten the dossier rather than re-running the full panel.
 
+**Manual review.** The owner may review a plan or a sensitive PR outside the automated committee, or have it reviewed independently. The same rules apply (ADR-0012): the owner gives the verdict, the blockers, an 8-hex session id, and for a PR the reviewed head SHA; the session is logged as a meeting before the Story changes state. The verdict block or the PR body says that the review was manual. Without a meeting, the owner records an exception with its scope in the same place; it covers that review only.
+
 Wiring, secrets and what may be written in this repository: `documentation/process/GOVERNANCE_TOOLING.md`.
