@@ -116,13 +116,16 @@ class Reader {
   }
 }
 
+/** An HTTP token (RFC 9110). */
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
 /** Parses the OTEL_EXPORTER_OTLP_HEADERS format: `name=value,name=value`, values percent-encoded. */
 function parseHeaders(raw: string): Record<string, string> | undefined {
   const headers: Record<string, string> = {};
   for (const part of raw.split(",")) {
     const at = part.indexOf("=");
     const name = part.slice(0, Math.max(at, 0)).trim();
-    if (!/^[A-Za-z0-9-]+$/.test(name)) return undefined;
+    if (!HEADER_NAME.test(name)) return undefined;
     try {
       headers[name] = decodeURIComponent(part.slice(at + 1).trim());
     } catch {

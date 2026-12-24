@@ -3,7 +3,8 @@ import type { LoggerProvider } from "@opentelemetry/sdk-logs";
 
 export type FieldValue = string | number | boolean;
 export type Fields = Readonly<Record<string, FieldValue>>;
-export type LogEvent = (name: string, fields?: Fields) => void;
+/** Answers false when the export queue is full: the event is then on stdout only. */
+export type LogEvent = (name: string, fields?: Fields) => boolean;
 export type WriteLine = (line: string) => void;
 
 const REDACTED = "[redacted]";
@@ -60,20 +61,23 @@ export function createEventLogger(options: EventLoggerOptions): LogEvent {
     return true;
   };
 
-  const emit = (name: string, fields: Fields): void => {
+  const emit = (name: string, fields: Fields): boolean => {
     const safe = redact({ ...options.common, ...fields }, options.secrets);
     options.writeLine(formatEvent(name, safe));
-    if (!record(name, safe)) dropped += 1;
+    const accepted = record(name, safe);
+    if (!accepted) dropped += 1;
+    return accepted;
   };
 
   return (name, fields = {}) => {
-    emit(name, fields);
-    if (dropped === 0) return;
+    const accepted = emit(name, fields);
+    if (dropped === 0) return accepted;
     // The loss is itself an event, sent as soon as there is room for it.
     const lost = redact({ ...options.common, count: dropped }, options.secrets);
     if (record("export_records_dropped", lost)) {
       options.writeLine(formatEvent("export_records_dropped", lost));
       dropped = 0;
     }
+    return accepted;
   };
 }

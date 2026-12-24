@@ -36,7 +36,13 @@ describe("connectorProblems", () => {
     expect(connectorProblems(connector([build(input)], { config }))).toEqual([]);
   });
 
+  it("does not take a default value for a schema", () => {
+    const kind = z.strictObject({ type: z.literal("object") }).default({ type: "object" });
+    expect(connectorProblems(connector([build(z.strictObject({ kind }))]))).toEqual([]);
+  });
+
   it.each<[string, Tool]>([
+    ["demo_read:input_not_strict", build(z.strictObject({ default: z.object({}).optional() }))],
     ["demo_read:input_not_strict", build(z.object({}))],
     ["demo_read:input_not_strict", build(z.strictObject({ in: z.object({ a: z.string() }) }))],
     ["demo_read:input_not_strict", build(z.strictObject({ in: z.array(z.looseObject({})) }))],

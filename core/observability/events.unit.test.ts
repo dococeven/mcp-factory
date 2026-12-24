@@ -54,12 +54,11 @@ it("sends the same redacted content to the record and to the line", () => {
 it("reports lost records as soon as there is room", () => {
   let room = false;
   const { lines, logEvent, records } = setup(() => room);
-  logEvent("one");
-  logEvent("two");
+  expect([logEvent("one"), logEvent("two")]).toEqual([false, false]);
   expect(records()).toHaveLength(0);
   expect(lines).toHaveLength(2);
   room = true;
-  logEvent("three");
+  expect(logEvent("three")).toBe(true);
   expect(records().map((record) => record.eventName)).toEqual(["three", "export_records_dropped"]);
   expect(lines.at(-1)).toBe("event=export_records_dropped build_sha=abc count=2");
 });

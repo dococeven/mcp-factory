@@ -70,7 +70,6 @@ describe("a running server", () => {
       expect.stringMatching(/code=missing count=3$/),
       expect.stringMatching(/code=invalid count=1$/),
     ]);
-    harness?.collector.stop();
     harness = undefined;
   });
 
@@ -86,17 +85,24 @@ describe("a running server", () => {
     expect(await health()).toEqual([200, { status: "ok", export: "degraded" }]);
   });
 
+  it("sends one heartbeat at a time", async () => {
+    const { server, collector } = await start();
+    await Promise.all([server.heartbeat(), server.heartbeat()]);
+    expect(collector.count("export_heartbeat")).toBe(1);
+    await server.heartbeat();
+    expect(collector.count("export_heartbeat")).toBe(2);
+  });
+
   it("sends its last event before it stops", async () => {
     const { server, collector } = await start();
     await server.close();
     expect(collector.count("server_stopped")).toBe(1);
-    collector.stop();
     harness = undefined;
   });
 });
 
 it("ignores a change of the system time", async () => {
-  const { collector, options } = await prepareStart(connector);
+  const { options } = await prepareStart(connector);
   const { now: _, ...withRealClock } = options;
   const server = await startServer(connector, withRealClock);
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 3_600_000 });
@@ -104,13 +110,12 @@ it("ignores a change of the system time", async () => {
   expect((await fetch(url, { method: "POST", headers, body })).status).toBe(200);
   vi.useRealTimers();
   await server.close();
-  collector.stop();
 });
 
 it("does not start on a port already in use, or with an invalid connector", async () => {
   const other = await startHarness(connector);
   const { port } = other.server;
-  const { collector, options } = await prepareStart(connector);
+  const { options } = await prepareStart(connector);
   await expect(startServer(connector, { ...options, port })).rejects.toThrow(
     new StartupError("port_unavailable"),
   );
@@ -118,5 +123,4 @@ it("does not start on a port already in use, or with an invalid connector", asyn
     new StartupError("invalid_connector:no_tool"),
   );
   await other.stop();
-  collector.stop();
 });

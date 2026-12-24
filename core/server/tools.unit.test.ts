@@ -35,7 +35,7 @@ async function call(
       },
       config: { DEMO_USER: "42" },
       gate,
-      logEvent: (name, fields = {}) => void events.push([name, fields]),
+      logEvent: (name, fields = {}) => events.push([name, fields]) > 0,
       now,
     },
     tool,

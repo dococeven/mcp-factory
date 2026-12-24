@@ -64,7 +64,6 @@ export function describeConnectorContract(connector: Connector): void {
       await expect(failure).rejects.toSatisfy(
         (error) => error instanceof ConfigError && error.problems.some(({ variable }) => variable === name),
       );
-      collector.stop();
       expect(collector.bodies).toEqual([]);
     });
 
@@ -98,7 +97,6 @@ export function describeConnectorContract(connector: Connector): void {
         );
         expect(await duringStart).toEqual([503, 503]);
         expect(served.calls).toEqual([]);
-        collector.stop();
       },
       15_000,
     );
@@ -209,13 +207,15 @@ export function describeConnectorContract(connector: Connector): void {
       const headers = rawHeaders(`Bearer ${TOKEN}`);
       const body = rawCall(tool.name, tool.example);
       const answer = await (await fetch(url, { method: "POST", headers, body })).text();
-      await fetch(url, { method: "POST", headers, body: `{"broken": "${TOKEN}` });
+      const malformed = await (
+        await fetch(url, { method: "POST", headers, body: `{"broken": "${TOKEN}` })
+      ).text();
       await server.heartbeat();
 
       expect(answer).toContain("internal");
       expect(served.calls).toEqual([tool.name]);
       expect(collector.authorization).toBe(`Bearer ${HEADER_SECRET}`);
-      const everything = [answer, ...lines, ...collector.bodies].join("\n");
+      const everything = [answer, malformed, ...lines, ...collector.bodies].join("\n");
       expect(markers.filter((marker) => everything.includes(marker))).toEqual([]);
     });
   });

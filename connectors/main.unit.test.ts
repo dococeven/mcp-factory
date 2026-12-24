@@ -11,13 +11,23 @@ function run(
   env: Record<string, string>,
   ready?: () => Promise<unknown>,
 ): Promise<{ code: number | null; output: string }> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [MAIN], { env });
     let output = "";
     child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    void ready?.().finally(() => child.kill("SIGTERM"));
-    child.on("close", (code) => resolve({ code, output }));
+    // The process is stopped in both cases, and a failure to become ready is the failure reported.
+    const waited = Promise.resolve(ready?.()).then(
+      () => undefined,
+      (error: unknown) => ({ error }),
+    );
+    if (ready !== undefined) void waited.then(() => child.kill("SIGTERM"));
+    child.on("close", (code) => {
+      void waited.then((failure) => {
+        if (failure === undefined) resolve({ code, output });
+        else reject(failure.error);
+      });
+    });
   });
 }
 

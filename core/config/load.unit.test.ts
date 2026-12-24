@@ -66,7 +66,10 @@ describe("loadConfig", () => {
     ["OTEL_EXPORTER_OTLP_HEADERS:malformed", { OTEL_EXPORTER_OTLP_HEADERS: "a=%zz" }],
     ["OTEL_SERVICE_NAME:not_mcp_connector_name", { OTEL_SERVICE_NAME: "other" }],
     ["OTEL_EXPORTER_OTLP_PROTOCOL:only_http_json", { OTEL_EXPORTER_OTLP_PROTOCOL: "grpc" }],
-    ["OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:not_supported", { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "http://x" }],
+    [
+      "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:not_supported",
+      { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "http://example.invalid" },
+    ],
     ["OBS_STARTUP_TIMEOUT_S:not_between_5_and_120", { OBS_STARTUP_TIMEOUT_S: "4" }],
     ["OBS_FAIL_CLOSED_AFTER_S:not_between_30_and_600", { OBS_FAIL_CLOSED_AFTER_S: "1e2" }],
     ["BUILD_SHA:not_40_hexadecimal_characters", { BUILD_SHA: "abc" }],
@@ -97,7 +100,7 @@ describe("loadConfig", () => {
         ...valid,
         AUTH_TOKEN: undefined,
         AUTH_TOKEN_FILE: file("token", `${TOKEN}\n`),
-        OTEL_EXPORTER_OTLP_HEADERS_FILE: file("headers", "Authorization=Basic%20abcdef,X-Org=one"),
+        OTEL_EXPORTER_OTLP_HEADERS_FILE: file("headers", "Authorization=Basic%20abcdef,X_Org.Id=one"),
         DEMO_API_KEY_FILE: file("key", "key-value"),
         DEMO_USER: "42",
         OTHER_SECRET: "never passed on", // pragma: allowlist secret
@@ -106,7 +109,7 @@ describe("loadConfig", () => {
       KEYS,
     );
     expect(config.authToken).toBe(TOKEN);
-    expect(config.otlpHeaders).toEqual({ Authorization: "Basic abcdef", "X-Org": "one" });
+    expect(config.otlpHeaders).toEqual({ Authorization: "Basic abcdef", "X_Org.Id": "one" });
     expect(config.connector).toEqual({ DEMO_API_KEY: "key-value", DEMO_USER: "42" }); // pragma: allowlist secret
     expect(config.secrets).toEqual([TOKEN, "Basic abcdef", "abcdef", "one", "key-value"]);
   });

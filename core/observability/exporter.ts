@@ -35,7 +35,8 @@ export function isDoubtful(message: string, detail: unknown): boolean {
     const reply: unknown = JSON.parse(detail);
     if (typeof reply !== "object" || reply === null) return true;
     const rejected = "rejectedLogRecords" in reply ? reply.rejectedLogRecords : 0;
-    return Number(rejected) !== 0;
+    // The count is a 64-bit integer, written as text or as a number.
+    return rejected !== 0 && !(typeof rejected === "string" && /^0+$/.test(rejected));
   } catch {
     return true;
   }

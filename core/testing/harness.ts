@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { onTestFinished } from "vitest";
 import type { Env } from "../config/load.ts";
 import { connectorProblems, type Connector, type ToolContext } from "../server/manifest.ts";
 import { startServer, type RunningServer, type StartOptions } from "../server/start.ts";
@@ -122,9 +123,10 @@ export interface Harness {
 
 export type Overrides = Partial<StartOptions> & { readonly env?: Env };
 
-/** Everything needed to start a server; `startServer` is left to the caller. */
+/** Everything needed to start a server; the collector stops with the test, whatever its result. */
 export async function prepareStart(connector: Connector, overrides: Overrides = {}) {
   const collector = await new FakeCollector().start();
+  onTestFinished(() => collector.stop());
   const clock = new ManualClock();
   const lines: string[] = [];
   const options: StartOptions = {
@@ -140,11 +142,14 @@ export async function prepareStart(connector: Connector, overrides: Overrides = 
 export async function startHarness(connector: Connector): Promise<Harness> {
   const { collector, clock, lines, options } = await prepareStart(connector);
   const server = await startServer(connector, options);
-  const stop = async () => {
-    await server.close();
-    collector.stop();
+  return {
+    collector,
+    clock,
+    lines,
+    server,
+    url: `http://${HOST}:${server.port}/mcp`,
+    stop: () => server.close(),
   };
-  return { collector, clock, lines, server, url: `http://${HOST}:${server.port}/mcp`, stop };
 }
 
 export type Era = "legacy" | "2026-07-28";

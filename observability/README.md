@@ -21,7 +21,7 @@ Applies ADR-0013: OpenTelemetry → collector → Loki → Grafana, and no run w
 | `config_invalid`, `server_start_refused` | the process does not start; stdout only | `variable`, `reason` |
 | `skill_invoked` / `skill_completed` | governance skills | `skill`, `outcome`, `duration_s` |
 
-Every event carries `build_sha`. The service name is `mcp-<connector>`.
+Every exported event carries `build_sha`; the two stdout-only events above do not, because they precede a valid configuration. The service name is `mcp-<connector>`.
 
 An export counts as confirmed only when the collector accepted every record: a partial rejection does not.
 

@@ -80,13 +80,22 @@ export interface Connector {
   readonly tools: readonly Tool[];
 }
 
-/** Whether every object of a JSON Schema refuses unknown fields. */
+/** Keywords holding named schemas: the names are free, so `default` there is a field, not data. */
+const SCHEMA_MAPS = new Set(["properties", "patternProperties", "$defs", "definitions"]);
+/** Keywords holding data, which may look like a schema without being one. */
+const DATA = new Set(["default", "examples", "const", "enum"]);
+
+/** Whether every object of a JSON Schema refuses unknown fields. Unknown keywords are searched. */
 function isStrict(node: unknown): boolean {
   if (typeof node !== "object" || node === null) return true;
   if ("type" in node && node.type === "object") {
     if (!("additionalProperties" in node) || node.additionalProperties !== false) return false;
   }
-  return Object.values(node).every(isStrict);
+  return Object.entries<unknown>({ ...node }).every(([keyword, value]) => {
+    if (DATA.has(keyword)) return true;
+    if (!SCHEMA_MAPS.has(keyword)) return isStrict(value);
+    return typeof value !== "object" || Object.values<unknown>({ ...value }).every(isStrict);
+  });
 }
 
 function toolProblems(connector: string, tool: Tool): string[] {

@@ -35,19 +35,17 @@ export interface RunningServer {
   readonly close: () => Promise<void>;
 }
 
-/** Tells the outcome of the next export that contains a given event. */
+/** Tells the outcome of the next export that contains a given event; one waiter per event name. */
 class OutcomeWaiter {
-  readonly #waiting = new Map<string, ((confirmed: boolean) => void)[]>();
+  readonly #waiting = new Map<string, (confirmed: boolean) => void>();
 
   next(eventName: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      this.#waiting.set(eventName, [...(this.#waiting.get(eventName) ?? []), resolve]);
-    });
+    return new Promise((resolve) => this.#waiting.set(eventName, resolve));
   }
 
   settle(outcome: ExportOutcome): void {
     for (const name of new Set(outcome.eventNames)) {
-      for (const resolve of this.#waiting.get(name) ?? []) resolve(outcome.confirmed);
+      this.#waiting.get(name)?.(outcome.confirmed);
       this.#waiting.delete(name);
     }
   }
@@ -140,12 +138,20 @@ export async function startServer(connector: Connector, options: StartOptions): 
     throw new StartupError("observability_not_confirmed");
   }
 
+  let pending: Promise<unknown> | undefined;
   const heartbeat = async () => {
     watch();
-    const sent = outcomes.next("export_heartbeat");
-    logEvent("export_heartbeat");
-    void provider.forceFlush();
-    await sent;
+    // One at a time: a second one would take the outcome of the first for its own.
+    if (pending === undefined) {
+      const sent = outcomes.next("export_heartbeat");
+      // A record refused by a full queue will never be exported, so there is nothing to wait for.
+      if (!logEvent("export_heartbeat")) return;
+      pending = sent.finally(() => {
+        pending = undefined;
+      });
+      void provider.forceFlush();
+    }
+    await pending;
   };
   const timer = setInterval(() => void heartbeat(), config.failClosedAfterMs / 3);
 
