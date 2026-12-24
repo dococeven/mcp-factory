@@ -121,7 +121,9 @@ class GuardrailsTest(unittest.TestCase):
         head = self.repo.commit("many", files)
         self.assertResult(self.repo.run(head, body=session(head)), "fail", "G3")
         link = "https://" + "tracker.example.invalid" + "/work_" + "packages/1"
-        self.assertResult(self.repo.run(head, body=link + "\n" + "y" * 200_000), "fail", "G3,G5,G6")
+        # Above the pipe buffer, below Linux's 128 KiB limit for one environment variable.
+        body = link + "\n" + "y\n" * 50_000
+        self.assertResult(self.repo.run(head, body=body), "fail", "G3,G5,G6")
 
     # 3
     def test_rename_out_of_deploy_and_deletion_are_gated(self) -> None:
