@@ -35,7 +35,7 @@ mcp-zotero pod  ──HTTPS──▶  api.zotero.org
 Claude offers these options when a custom connector is added (**verified**, Claude connector documentation):
 
 - **OAuth** ("Sign in now" or "Sign in when needed"). Claude identifies itself with a Client ID Metadata Document hosted by Anthropic (recommended), with Dynamic Client Registration, or with a client ID the owner pre-registered at the authorization server.
-- **No sign-in + request headers.** A fixed credential (for example `Authorization: Bearer <token>`) that Claude stores and sends on every request. This feature is in beta and limited to some organizations; if the "Request headers" section does not appear in the dialog, it is not available.
+- **No sign-in + request headers.** A fixed credential (for example `Authorization: Bearer <token>`) that Claude stores and sends on every request. Available on every plan according to the documentation read on 24 December 2026.
 - Authentication settings cannot be edited after the connector is added; it must be removed and re-added.
 
 The server implements authentication as a small pluggable layer with two modes, selected by configuration:
@@ -67,7 +67,6 @@ All configuration through environment variables (or files for secrets). Names ar
 | `PUBLIC_BASE_URL` | Public HTTPS URL of the server, used in metadata. Never committed. |
 - Observability (ADR-0013), all required: `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (or `_FILE` variant for the credential), `OTEL_SERVICE_NAME`; `OBS_STARTUP_TIMEOUT_S`, `OBS_FAIL_CLOSED_AFTER_S`. The process exits at start-up if the first export is not accepted.
 | `PORT` | Internal listening port. |
-| `LOG_LEVEL` | `info` by default. |
 
 At start-up the server checks the Zotero key's permissions (the API exposes the current key's access rights: library, files, notes, write — **verified** that these four rights exist) and logs, without the key, whether it is read-only.
 
@@ -125,7 +124,7 @@ Behaviour common to all tools:
 
 ## 9. Open decisions (owner)
 
-1. **Auth mode:** `token` if the owner's Claude account shows "Request headers"; otherwise `oauth`, and then which identity provider.
+1. **Auth mode:** decided on 24 December 2026: `token`. `oauth` is not implemented (plan of `CVN-N016-EA-S03`, decision D1).
 2. **Tunnel (fallback target only, see ADR-0015):** Tailscale Funnel (no domain needed; beta; public `ts.net` address) or Cloudflare Tunnel (needs a domain whose DNS is on Cloudflare).
 3. **License** of this public repository.
 4. **Add by DOI** route for lot 2.

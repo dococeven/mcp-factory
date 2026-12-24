@@ -1,5 +1,4 @@
 # Single entry point for routine commands, so local runs and CI use the same flags.
-# The npm scripts are created by the bootstrap Story.
 
 .PHONY: install format lint typecheck test-unit test-integration test-cov qa security run-local image hooks \
         committee story-create story-import story-sync story-state meeting obs-up obs-check script-tests
@@ -39,8 +38,9 @@ security:
 	npm audit --audit-level=high
 	pre-commit run detect-secrets --all-files
 
+# Reads .env. Needs a collector: without one the server exits (observability/README.md).
 run-local:
-	npm run dev:fake
+	CONNECTOR="$${CONNECTOR:?CONNECTOR required}" BUILD_SHA="$$(git rev-parse HEAD)" npm run start:local
 
 image:
 	docker build --build-arg CONNECTOR="$${CONNECTOR:?CONNECTOR required}" -t "mcp-$$CONNECTOR:local" .

@@ -9,15 +9,28 @@ Applies ADR-0013: OpenTelemetry → collector → Loki → Grafana, and no run w
 
 | Event | When | Fields |
 |---|---|---|
-| `server_started` | start-up, must be accepted by the collector or the process exits | `build_sha`, `version`, `auth_mode`, `zotero_key_read_only` |
-| `auth_rejected` | unauthenticated or invalid request | `code`, `request_id` |
-| `tool_called` / `tool_completed` | around every tool call | `tool`, `request_id`, `duration_ms`, `outcome`, `code` |
+| `server_started` | start-up, must be accepted by the collector or the process exits | `version`, `auth_mode`, `upstream_access` (`none`, `read_only`, `read_write`) |
+| `server_stopped` | clean shutdown | |
+| `export_heartbeat` | every third of the grace period, so that an idle server notices an outage | |
+| `auth_rejected` | requests refused before any tool code: one event per code and per 10 seconds | `code` (`host`, `origin`, `missing`, `malformed`, `invalid`), `count` |
+| `tool_called` / `tool_completed` | around every tool call | `tool`, `request_id`, `duration_ms`, `outcome`, `code`, `error_type` (class name of an unexpected error) |
 | `zotero_backoff` | the Zotero API asked to slow down | `delay_s` |
-| `export_degraded` / `export_recovered` | export failing beyond the grace period, and back | `since_s` |
+| `export_degraded` / `export_recovered` | no confirmed export for longer than the grace period, and back | `since_s` |
+| `export_records_dropped` | records refused because the export queue was full | `count` |
+| `mcp_error`, `mcp_sdk_warning` | the MCP SDK reported a problem; its text is not logged | |
+| `config_invalid`, `server_start_refused` | the process does not start; stdout only | `variable`, `reason` |
 | `skill_invoked` / `skill_completed` | governance skills | `skill`, `outcome`, `duration_s` |
+
+Every event carries `build_sha`. The service name is `mcp-<connector>`.
+
+An export counts as confirmed only when the collector accepted every record: a partial rejection does not.
 
 Never in a field: keys, tokens, header values, query text, item content, addresses.
 
 ## Configuration
 
-Standard OpenTelemetry variables, set on the deployment machine only: `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`. Project variables: `OBS_STARTUP_TIMEOUT_S`, `OBS_FAIL_CLOSED_AFTER_S`.
+Standard OpenTelemetry variables, set on the deployment machine only: `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`. Project variables: `OBS_STARTUP_TIMEOUT_S`, `OBS_FAIL_CLOSED_AFTER_S`. `OTEL_SERVICE_NAME` is optional and must equal `mcp-<connector>`.
+
+## Local runs: temporary exception to ADR-0013, invariant 10
+
+Local runs should use the chain started by `make obs-up`, which no Story has delivered yet. Until then, and at the latest until `CVN-N016-EA-S08` closes, `make run-local` may use the owner's existing collector through the port-forward that `make obs-check` needs. The server still refuses to start without a collector. Decided in the plan of `CVN-N016-EA-S03`, manual review `3ad36d41`.

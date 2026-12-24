@@ -2,7 +2,7 @@
 
 A factory for small, self-hosted remote MCP servers that let Claude use your own applications through each vendor's official API. One shared core for authentication, observability and deployment; one small package and one container per connector.
 
-**Status: design and project governance only. No code yet.** First connector: Zotero.
+**Status: the shared core starts, authenticates and serves a test connector; nothing is deployed yet.** First real connector: Zotero.
 
 ## Why
 

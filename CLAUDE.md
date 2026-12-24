@@ -28,7 +28,7 @@ make test-unit      # fast unit tests, mocked upstreams, no network
 make test-cov       # unit tests with coverage
 make qa             # format + lint + typecheck + test-unit
 make security       # npm audit + secret scan
-make run-local CONNECTOR=zotero   # one connector against its fake upstream
+make run-local CONNECTOR=dummy    # one connector with .env; exits if no collector answers
 make image CONNECTOR=zotero       # build that connector's container image
 make obs-up         # local observability chain (collector, Loki, Grafana)
 make obs-check      # fails unless the chain answers end to end
@@ -41,7 +41,7 @@ make meeting ARGS="..."         # skill committee-review
 make script-tests               # tests of scripts/ (standard library only)
 ```
 
-Keep this section current. `make run-local` refuses (exit 2) until the first connector exists (S03); `make test-integration` passes with no tests until S05.
+Keep this section current. `make run-local` uses the owner's collector until `make obs-up` is delivered (`observability/README.md`); `make test-integration` passes with no tests until S05.
 
 ### Test tiers
 
@@ -67,9 +67,12 @@ core/                        everything that is not vendor-specific; never impor
 ├── config/                  environment loading and validation, fail-fast
 ├── observability/           OpenTelemetry setup, logEvent, export health, fail-closed gate (ADR-0013)
 ├── http/                    upstream fetch: allowed hosts, request queue, back-off, error mapping
-├── server/                  HTTP entry point, MCP endpoint at /mcp, loads exactly one connector
-└── testing/                 fake upstream server, contract tests run against every connector
+├── server/                  connector manifest, tool wrapper, MCP endpoint at /mcp, start-up and shutdown
+└── testing/                 test harness, contract tests run against every connector (fake upstream: S05)
 connectors/
+├── main.ts                  process entry point: loads the connector named by CONNECTOR
+├── registry.ts              one line per connector, lazy import
+├── dummy/                   permanent reference connector, no vendor
 └── <name>/                  one package per connector, delivered by an Epic
     ├── connector.ts         manifest: name, tools, required configuration, upstream hosts
     ├── src/client/          vendor client on top of core/http. No MCP types here.
@@ -111,6 +114,7 @@ ADRs live in `documentation/adr/`, one file each, indexed in `documentation/adr/
 - **ADR-0012** — the expert committee reviews plans and sensitive PRs; only verdict, session id and blockers are written here.
 - **ADR-0015** — connectors run on the owner's Kubernetes cluster in a dedicated, network-isolated namespace; generic chart here, values and image build on the private side. Supersedes ADR-0003.
 - **ADR-0014** — a factory: shared `core/`, one package and one container per connector; one Epic per connector.
+- **ADR-0018** — tool inputs use Zod, always `z.strictObject`.
 - **ADR-0013** — no run without the full observability chain (OpenTelemetry → collector → Loki → Grafana): start-up, runtime, deployment and skills all fail closed.
 
 When in doubt, read the ADR BEFORE implementing.
