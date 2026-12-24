@@ -1,6 +1,6 @@
 # Core part 1: configuration, observability gates, authentication, MCP endpoint, dummy connector, contract tests
 
-**story_id**: `CVN-N016-EA-S03` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#279` · **Issue**: #5 · **State**: In specification · **Size**: `L`
+**story_id**: `CVN-N016-EA-S03` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#279` · **Issue**: #5 · **State**: In progress · **Size**: `L`
 
 ## 1. User story
 

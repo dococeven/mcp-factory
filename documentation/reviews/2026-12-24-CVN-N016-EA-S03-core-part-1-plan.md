@@ -262,9 +262,11 @@ Approved in the manual review `1fc0e52a`.
 
 ## Verdict
 
-**Verdict**: `PENDING` · **Date**: — · **Committee session**: — · **Meeting**: —
+**Verdict**: `PASSED` · **Date**: 2026-12-24 · **Committee session**: `3ad36d41` · **Meeting**: `meeting#280`
 
-**Blockers**:
+**Blockers**: None.
+
+**Review**: manual and independent, of revision 2 at commit `e7d4a2a`. Revision 1 was rejected in the manual review `1fc0e52a` (`meeting#279`).
 
 **Owner decision**:
 
