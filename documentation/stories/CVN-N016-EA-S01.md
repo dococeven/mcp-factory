@@ -1,29 +1,28 @@
 # Repository bootstrap: workspace, toolchain, CI green on an empty project
 
-**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: Developed · **Size**: `M`
+**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: In specification (reopened on 2026-12-24, ADR-0000) · **Size**: `M`
 
 ## 1. User story
 
-> As the **owner**, I want **a TypeScript workspace with a pinned toolchain and every Makefile target backed by a real npm script** so that **the following Stories start from a green CI and reproducible local runs**.
+> As the **owner**, I want **a Python workspace with a pinned toolchain behind every Makefile target** so that **the following Stories start from a green CI and reproducible local runs**.
 
 ## 2. Context
 
-First Story of the Epic (`documentation/epics/zotero-epic-seed.md`, Story 1). The Makefile targets exist; the npm scripts behind them do not. Session 0 of `documentation/process/CLAUDE_CODE_SESSIONS.md` defines the content of the plan dossier.
+First Story of the Epic (`documentation/epics/zotero-epic-seed.md`, Story 1). First delivered with a TypeScript toolchain (PR #20), then reopened by the owner: all code is written in Python (ADR-0000).
 
 ## 3. Acceptance criteria
 
-- [ ] Node.js LTS version chosen from the official release schedule, pinned in `.nvmrc`, with the date checked
-- [ ] No runtime dependency: MCP SDK v2 and OpenTelemetry are introduced by S03, which verifies their exact versions, peer dependencies and documentation links before installing them (committee session `66f4efb3`)
-- [ ] Minimal dev toolchain (TypeScript 7 strict, oxlint, Prettier, Vitest) pinned to exact versions, lockfile committed (ADR-0006 invariants 1–2)
-- [ ] One npm script behind each Makefile target: `format`, `lint`, `typecheck`, `test:unit`, `test:integration`, `test:cov`, `dev:fake`
-- [ ] `.nvmrc` and the devcontainer image tag pinned by version
-- [ ] `make qa` and CI green on the empty project
-- [ ] Documentation updated: `CLAUDE.md` (commands), `CHANGELOG.md`
-- [ ] No ADR violated (scan `documentation/adr/index.md`)
+- [ ] TypeScript toolchain removed; CI refuses its return (ADR-0000)
+- [ ] Python version pinned in `.python-version`; development tools pinned to exact versions, lockfile committed (ADR-0006)
+- [ ] No runtime dependency: the MCP SDK and OpenTelemetry are introduced by S03
+- [ ] Every Makefile target works with the Python tools
+- [ ] Isolation between `core/` and the connectors, and between connectors, enforced by lint (ADR-0014)
+- [ ] `make qa` and CI green
+- [ ] Guardrail G4, documentation and ADR wording adapted
 
 ## 4. Test plan
 
-`make install`, `make qa` locally; CI `qa` job green on the PR. One trivial unit test proves the runner and coverage work.
+See section 7 of `documentation/reviews/2026-12-24-CVN-N016-EA-S01-python-toolchain-plan.md`.
 
 ## 5. Dependencies
 
