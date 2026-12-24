@@ -93,6 +93,20 @@ describe("a running server", () => {
     expect(collector.count("export_heartbeat")).toBe(2);
   });
 
+  it("does not wait forever for a heartbeat that is never exported", async () => {
+    const { server } = await start();
+    await server.close();
+    harness = undefined;
+    // Once shut down, the exporter ignores records without a word.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const done = vi.fn<() => void>();
+    void server.heartbeat().then(done);
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it("sends its last event before it stops", async () => {
     const { server, collector } = await start();
     await server.close();

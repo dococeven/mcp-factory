@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { FakeCollector, validEnv } from "#core/testing/harness.ts";
 import { connector } from "./dummy/connector.ts";
 
@@ -52,25 +52,30 @@ it("exits with 1 when no collector answers", async () => {
   expect(output).toMatch(/event=server_start_refused reason=observability_not_confirmed\n$/);
 }, 15_000);
 
+/** Stops with the test, whatever its result. */
+async function startCollector(): Promise<FakeCollector> {
+  const collector = await new FakeCollector().start();
+  onTestFinished(() => collector.stop());
+  return collector;
+}
+
 const statusOf = async (port: string) => (await fetch(`http://127.0.0.1:${port}/healthz`)).status;
 
 it("starts, then stops cleanly on SIGTERM", async () => {
-  const collector = await new FakeCollector().start();
+  const collector = await startCollector();
   const env = { ...validEnv(connector, collector.url), CONNECTOR: "dummy", PORT: "38472" };
   const { code, output } = await run(env, () =>
     vi.waitFor(async () => expect(await statusOf(env.PORT)).toBe(200), 5000),
   );
-  collector.stop();
   expect([code, output.includes("event=server_stopped")]).toEqual([0, true]);
 }, 15_000);
 
 it("stops at once on SIGTERM while it is still starting", async () => {
-  const collector = await new FakeCollector().start();
+  const collector = await startCollector();
   collector.reply = () => "hang";
   const env = { ...validEnv(connector, collector.url), CONNECTOR: "dummy", PORT: "38473" };
   const { code, output } = await run(env, () =>
     vi.waitFor(async () => expect(await statusOf(env.PORT)).toBe(503), 4000),
   );
-  collector.stop();
   expect([code, output.includes("server_start_refused")]).toEqual([0, false]);
 }, 15_000);

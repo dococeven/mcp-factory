@@ -114,6 +114,11 @@ describe("loadConfig", () => {
     expect(config.secrets).toEqual([TOKEN, "Basic abcdef", "abcdef", "one", "key-value"]);
   });
 
+  it("keeps a header whose name means something to JavaScript", () => {
+    const config = loadConfig({ ...valid, OTEL_EXPORTER_OTLP_HEADERS: "__proto__=value" }, "demo", []);
+    expect(Object.entries(config.otlpHeaders)).toEqual([["__proto__", "value"]]);
+  });
+
   it("refuses a secret given twice, an unreadable file and an empty one", () => {
     const token = file("token2", TOKEN);
     expect(problems({ AUTH_TOKEN_FILE: token })).toEqual(["AUTH_TOKEN:set_twice_with_file"]);

@@ -7,6 +7,8 @@ import { createHttpServer } from "./http.ts";
 import { connectorProblems, type Connector } from "./manifest.ts";
 
 const SHUTDOWN_GRACE_MS = 10_000;
+/** Longer than an export may take, and no longer than the shortest interval between heartbeats. */
+const HEARTBEAT_WAIT_MS = 10_000;
 
 /** A reason to stop before serving. It carries identifiers only, never a value. */
 export class StartupError extends Error {
@@ -143,9 +145,10 @@ export async function startServer(connector: Connector, options: StartOptions): 
     watch();
     // One at a time: a second one would take the outcome of the first for its own.
     if (pending === undefined) {
-      const sent = outcomes.next("export_heartbeat");
       // A record refused by a full queue will never be exported, so there is nothing to wait for.
       if (!logEvent("export_heartbeat")) return;
+      // Bounded: a wait that never ended would stop all later heartbeats, and close the gate for good.
+      const sent = withTimeout(outcomes.next("export_heartbeat"), HEARTBEAT_WAIT_MS);
       pending = sent.finally(() => {
         pending = undefined;
       });

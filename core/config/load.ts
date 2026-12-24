@@ -121,18 +121,19 @@ const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** Parses the OTEL_EXPORTER_OTLP_HEADERS format: `name=value,name=value`, values percent-encoded. */
 function parseHeaders(raw: string): Record<string, string> | undefined {
-  const headers: Record<string, string> = {};
+  const headers: [string, string][] = [];
   for (const part of raw.split(",")) {
     const at = part.indexOf("=");
     const name = part.slice(0, Math.max(at, 0)).trim();
     if (!HEADER_NAME.test(name)) return undefined;
     try {
-      headers[name] = decodeURIComponent(part.slice(at + 1).trim());
+      headers.push([name, decodeURIComponent(part.slice(at + 1).trim())]);
     } catch {
       return undefined;
     }
   }
-  return headers;
+  // Unlike an assignment, this also keeps a name such as `__proto__`.
+  return Object.fromEntries(headers);
 }
 
 function readAuth(reader: Reader): string | undefined {
