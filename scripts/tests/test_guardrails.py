@@ -227,13 +227,26 @@ class GuardrailsTest(unittest.TestCase):
         for prefix in ("Literal \\` <!--", "Lone ` <!--", "The `<!--` marker"):
             with self.subTest(prefix=prefix):
                 self.assertDossierRejected(f"{prefix}\n{PASSED}\n-->")
-        self.assertDossierRejected(f"```\n    ```\n{PASSED}\n```")
+        # Each text displays the verdict as code, in a comment or in inline code spanning lines.
+        for text in (
+            f"```\n    ```\n\n{PASSED}\n```",
+            f"```\n\t```\n\n{PASSED}\n```",
+            f"- a\n  ```\n```\n\n{PASSED}\n```",
+            f" ```\n~~~\n  ```\n~~~\n\t~~~\n\n{PASSED}",
+            f"```a`b\n```\n\n{PASSED}\n```",
+            f"The `<!--` marker\n```\n-->\n\n{PASSED}\n```",
+            f"a `\n{PASSED}\nb `",
+        ):
+            with self.subTest(text=text):
+                self.assertDossierRejected(text)
         repo = Repo()
         self.addCleanup(repo.close)
         head = repo.commit("c", {"deploy/chart/values.yaml": "a: 2\n", DOSSIER: dossier()})
         for prefix in ("Literal \\` <!--", "Lone ` <!--"):
             with self.subTest(body=prefix):
                 self.assertResult(repo.run(head, body=f"{prefix}\n{session(head)}\n-->"), "fail", "G5")
+        body = f"```\n\t```\n\n{session(head)}\n```"
+        self.assertResult(repo.run(head, body=body), "fail", "G5")
 
     # 10
     def test_sensitive_change_without_session_fails_g5(self) -> None:

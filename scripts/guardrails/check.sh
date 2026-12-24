@@ -40,37 +40,52 @@ if [ "$KILL_SWITCH" = "1" ]; then
   exit 0
 fi
 
-# Drop HTML comments and fenced code blocks: markers inside them never count. A fence closes only
-# on a line of the same character, at least as long, indented at most three spaces deeper than its
-# opener, with nothing after it (CommonMark; the opener may sit in a list item). Fails closed: every `<!--` opens a comment, even inside inline code, so an
-# odd body can be refused but a hidden marker is not accepted; close it with `-->` or reword.
+# Drop HTML comments and fenced code blocks: markers inside them never count. The markers looked for
+# start at column 0, so a fence indented by four columns or more (code, or nested in a list) cannot
+# contain one and is ignored. Fails closed where Markdown is ambiguous: text may be dropped although
+# it is displayed, never the reverse.
+# - A fence closes on a bare fence of the same character, at least as long, indented no less than its
+#   opener; a less indented one may close it or open a new block after a list: the rest is dropped.
+# - A comment that neither starts its line nor ends on it may be inline code: the rest is dropped.
+# - A marker line must be a list item or follow a blank line; otherwise it may sit in inline code
+#   that spans lines. Its value is removed: it still counts as a marker, and is malformed.
 strip_md() {
   awk '
-    function fence(s,   c, n) {
-      match(s, /^[ \t]*/); indent = RLENGTH; s = substr(s, RLENGTH + 1); c = substr(s, 1, 1)
-      if (c != "`" && c != "~") return ""
-      n = 0; while (substr(s, n + 1, 1) == c) n++
-      if (n < 3) return ""
-      rest = substr(s, n + 1); return c n
+    # Fence at 0-3 columns: sets fc (character), fn (length), fi (indent), rest. Tabs are 4+ columns.
+    function fence(s) {
+      if (!match(s, /^ ? ? ?[`~]/)) return 0
+      fi = RLENGTH - 1; s = substr(s, RLENGTH); fc = substr(s, 1, 1)
+      fn = 0; while (substr(s, fn + 1, 1) == fc) fn++
+      rest = substr(s, fn + 1); return fn >= 3
     }
-    { line = $0; sub(/\r$/, "", line) }
+    function open_fence() {
+      if (fc == "`" && index(rest, "`")) return 0
+      ochar = fc; olen = fn; oind = fi; infence = 1; return 1
+    }
+    dropped { next }
+    { line = $0; sub(/\r$/, "", line); glued = prev; prev = (line !~ /^[ \t]*$/) }
     infence {
-      f = fence(line)
-      if (f != "" && indent <= findent + 3 && substr(f, 1, 1) == fch && substr(f, 2) + 0 >= flen && rest ~ /^[ \t]*$/) infence = 0
+      if (fence(line)) {
+        if (fi < oind) dropped = 1
+        else if (fc == ochar && fn >= olen && rest ~ /^[ \t]*$/) infence = 0
+      }
       next
     }
-    !incomment && (f = fence(line)) != "" { fch = substr(f, 1, 1); flen = substr(f, 2) + 0; findent = indent; infence = 1; next }
+    !incomment && fence(line) && open_fence() { next }
     {
-      out = ""
+      out = ""; first = 1
       while (length(line) > 0) {
         if (incomment) {
           i = index(line, "-->"); if (i == 0) { line = ""; break }
           line = substr(line, i + 3); incomment = 0
         } else {
           i = index(line, "<!--"); if (i == 0) { out = out line; line = ""; break }
-          out = out substr(line, 1, i - 1); line = substr(line, i + 4); incomment = 1
+          pre = substr(line, 1, i - 1); out = out pre; line = substr(line, i + 4); incomment = 1
+          if (!(first && pre ~ /^ ? ? ?$/) && index(line, "-->") == 0) { dropped = 1; break }
         }
+        first = 0
       }
+      if (glued && match(out, /^(\*\*)?(Verdict|Committee session)(\*\*)?:/)) out = substr(out, 1, RLENGTH)
       print out
     }'
 }
@@ -127,7 +142,7 @@ g3() {
     return 1
   fi
   verdict_ok "$mine" && return 0
-  echo "::error::G3 — $mine: the verdict line must read PASSED with the committee session id, once, outside comments and code blocks"
+  echo "::error::G3 — $mine: the verdict line must read PASSED with the committee session id, once, after a blank line, outside comments and code blocks"
   return 1
 }
 
@@ -151,7 +166,7 @@ g5() {
   fi
   line="$(printf '%s' "$lines" | sed -E 's/[[:space:]]+$//')"
   if ! grep -qE '^(- )?(\*\*)?Committee session(\*\*)?: `?[0-9a-f]{8}`? \(reviewed at `?[0-9a-f]{40}`?\)$' <<<"$line"; then
-    echo "::error::G5 — malformed session line; expected 'Committee session: <8 lower-case hex> (reviewed at <40 lower-case hex>)'"
+    echo "::error::G5 — malformed session line; expected 'Committee session: <8 lower-case hex> (reviewed at <40 lower-case hex>)', as a list item or after a blank line"
     return 1
   fi
   reviewed="$(printf '%s\n' "$line" | grep -oE '[0-9a-f]{40}')"
