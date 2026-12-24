@@ -143,9 +143,9 @@ Do you approve D1 to D6 and the removal of the `src/` level?
 
 ## Verdict
 
-**Verdict**: · **Date**: · **Committee session**: · **Meeting**:
+**Verdict**: `PASSED` · **Date**: 2026-12-24 · **Committee session**: `e78f7c2e` · **Meeting**: `meeting#281`
 
-**Blockers**:
+**Blockers**: none.
 
 **Owner decision**:
 

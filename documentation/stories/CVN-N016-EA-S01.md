@@ -1,6 +1,6 @@
 # Repository bootstrap: workspace, toolchain, CI green on an empty project
 
-**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: In specification (reopened on 2026-12-24, ADR-0000) · **Size**: `M`
+**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: Developed (reopened on 2026-12-24, ADR-0000) · **Size**: `M`
 
 ## 1. User story
 
@@ -30,6 +30,8 @@ Dev dependencies only, each justified in the PR's `## Dependencies` section (ADR
 
 ## 6. PRs
 
-PR #20. Plan: `documentation/reviews/2026-12-23-CVN-N016-EA-S01-repository-bootstrap-plan.md` (PASSED, session `66f4efb3`).
+PR #28. Plan: `documentation/reviews/2026-12-24-CVN-N016-EA-S01-python-toolchain-plan.md` (PASSED, session `e78f7c2e`, `meeting#281`).
+
+First delivery, replaced: PR #20, plan of 2026-12-23 (session `66f4efb3`).
 
 ## 7. Closure
