@@ -15,7 +15,7 @@ First Story of the Epic (`documentation/epics/zotero-epic-seed.md`, Story 1). Fi
 - [ ] TypeScript toolchain removed; CI refuses its return (ADR-0000)
 - [ ] Python version pinned in `.python-version`; development tools pinned to exact versions, lockfile committed (ADR-0006)
 - [ ] No runtime dependency: the MCP SDK and OpenTelemetry are introduced by S03
-- [ ] Every Makefile target works with the Python tools
+- [ ] `install`, `format`, `lint`, `typecheck`, the test targets, `qa` and `security` work with the Python tools; `run-local` keeps refusing until S03
 - [ ] Isolation between `core/` and the connectors, and between connectors, enforced by lint (ADR-0014)
 - [ ] `make qa` and CI green
 - [ ] Guardrail G4, documentation and ADR wording adapted

@@ -43,4 +43,4 @@ The core is extracted while building the first connector, not designed in the ab
 
 ## References
 
-- MCP specification and Python SDK; Claude custom connector documentation: links and versions are recorded in the bootstrap Story's plan dossier.
+- MCP specification and Python SDK; Claude custom connector documentation: links are in the references of `documentation/connectors/zotero/design.md`; the runtime versions are chosen and recorded by the Story that installs them.
