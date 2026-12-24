@@ -1,14 +1,30 @@
 import asyncio
+import io
 from collections.abc import Callable
 
 import pytest
 import requests
+import urllib3
 from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.logs.export import LogRecordExporter, LogRecordExportResult, SimpleLogRecordProcessor
 
-from core.observability.exporter import MAX_QUEUE_SIZE, ConfirmingExporter, ExportOutcome, Pipeline
+from core.observability.exporter import (
+    MAX_QUEUE_SIZE,
+    MAX_REPLY_BYTES,
+    ConfirmingExporter,
+    ExportOutcome,
+    Pipeline,
+)
 from core.observability.gate import STARTUP_EVENT, Gate
-from core.testing.collector import ACCEPTED, INVALID_REPLIES, SILENT, VALID_REPLIES, FakeCollector, Reply
+from core.testing.collector import (
+    ACCEPTED,
+    INVALID_REPLIES,
+    SILENT,
+    VALID_REPLIES,
+    FakeCollector,
+    Reply,
+    partial,
+)
 from core.testing.harness import ManualClock
 
 
@@ -62,6 +78,11 @@ async def test_does_not_confirm_without_an_answer(monkeypatch: pytest.MonkeyPatc
     assert not outcome.confirmed
 
 
+async def test_does_not_confirm_a_reply_that_is_too_long() -> None:
+    outcome, _ = await outcome_of(lambda _: partial(0, "x" * MAX_REPLY_BYTES))
+    assert not outcome.confirmed
+
+
 async def test_does_not_confirm_when_nothing_listens(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("core.observability.exporter.EXPORT_TIMEOUT_S", 0.2)
     outcomes: list[ExportOutcome] = []
@@ -110,7 +131,8 @@ def test_needs_a_success_and_a_valid_reply_to_this_export(
 
     def receive_valid_reply() -> None:
         valid = requests.Response()
-        valid.status_code, valid._content = 200, b""
+        valid.status_code = 200
+        valid.raw = urllib3.HTTPResponse(io.BytesIO(b""), preload_content=False)
         valid.headers["content-type"] = "application/x-protobuf"
         for hook in session.hooks["response"]:
             hook(valid)
@@ -130,7 +152,7 @@ def test_needs_a_success_and_a_valid_reply_to_this_export(
             return True
 
     outcomes: list[ExportOutcome] = []
-    exporter = ConfirmingExporter(Official(), session, lambda _: None, outcomes.append)
+    exporter = ConfirmingExporter(Official(), session, lambda _: None, outcomes.append, lambda: 0.0)
     receive_valid_reply()  # to an earlier export: it proves nothing about this one
     provider = LoggerProvider(shutdown_on_exit=False)
     provider.add_log_record_processor(SimpleLogRecordProcessor(exporter))

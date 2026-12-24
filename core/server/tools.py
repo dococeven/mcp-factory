@@ -14,7 +14,8 @@ from mcp.server.lowlevel import Server
 from pydantic import ValidationError
 
 from core.observability.events import EventLog
-from core.observability.gate import Clock, Gate
+from core.observability.exporter import Clock
+from core.observability.gate import Gate
 from core.server.manifest import ERROR_MESSAGES, Connector, ErrorCode, Json, Tool, ToolContext, ToolError
 
 _CLASS_NAME = re.compile(r"[A-Za-z]{1,40}")
@@ -66,9 +67,10 @@ async def call_tool(
 
     runtime.log("tool_called", **call)
     try:
-        # As JSON: in strict mode, a date or an enumeration is a string only when it comes from JSON.
+        # Strict here too, whatever a model declares. As JSON, because strict mode accepts a date or an
+        # enumeration written as text only when it comes from JSON.
         try:
-            given = tool.input.model_validate_json(json.dumps(arguments or {}))
+            given = tool.input.model_validate_json(json.dumps(arguments or {}), strict=True)
         except ValidationError as error:
             completed("error", code=ErrorCode.INVALID_INPUT)
             return _failure(ErrorCode.INVALID_INPUT, _refused_fields(tool, error))

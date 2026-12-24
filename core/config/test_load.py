@@ -79,6 +79,7 @@ def test_reports_every_problem_at_once_without_any_value() -> None:
         ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1/?a=b", "credentials_query_or_fragment_not_allowed"),
         ("OTEL_EXPORTER_OTLP_HEADERS", "no-equal-sign", "malformed"),
         ("OTEL_EXPORTER_OTLP_HEADERS", "a=long-enough%0Avalue", "malformed"),
+        ("OTEL_EXPORTER_OTLP_HEADERS", "authorization=%20Bearer%20long-enough", "malformed"),
         ("OTEL_EXPORTER_OTLP_HEADERS", "authorization=Bearer%20short", "value_shorter_than_8_characters"),
         ("OTEL_SERVICE_NAME", "mcp-other", "not_mcp_connector_name"),
         ("OTEL_SDK_DISABLED", "true", "not_supported"),

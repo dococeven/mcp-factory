@@ -3,6 +3,7 @@ import contextlib
 import signal
 import socket
 import sys
+import threading
 import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -11,7 +12,15 @@ import pytest
 
 from core.observability.exporter import ExportOutcome
 from core.server.start import StartupError, start_server
-from core.testing.collector import ACCEPTED, INVALID_REPLIES, SILENT, VALID_REPLIES, FakeCollector, Reply
+from core.testing.collector import (
+    ACCEPTED,
+    DRIPPING,
+    INVALID_REPLIES,
+    SILENT,
+    VALID_REPLIES,
+    FakeCollector,
+    Reply,
+)
 from core.testing.connector import echo, sample
 from core.testing.harness import GRACE_S, Harness, post, prepared, raw_call, started, valid_env
 
@@ -85,6 +94,20 @@ async def test_a_heartbeat_without_an_answer_does_not_prevent_the_next_one(
         assert harness.collector.names().count("export_heartbeat") == 2
 
 
+async def test_a_reply_sent_byte_by_byte_does_not_prevent_the_next_heartbeat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("core.observability.exporter.EXPORT_TIMEOUT_S", 0.3)
+    async with started(sample) as harness:
+        harness.clock.advance(GRACE_S)
+        harness.collector.reply = lambda _: DRIPPING
+        await asyncio.wait_for(harness.running.heartbeat(), 3)
+        assert await status(harness) == 503
+        harness.collector.reply = lambda _: ACCEPTED
+        await asyncio.wait_for(harness.running.heartbeat(), 3)
+        assert await status(harness) == 200
+
+
 async def test_a_heartbeat_whose_outcome_never_comes_is_given_up(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("core.server.start.HEARTBEAT_WAIT_S", 0.1)
     async with started(sample) as harness:
@@ -142,12 +165,14 @@ async def test_refuses_an_invalid_connector_before_anything_else() -> None:
 
 
 async def test_refuses_a_port_already_in_use() -> None:
+    before = threading.enumerate()
     with socket.create_server(("127.0.0.1", 0)) as taken:
         async with prepared(sample) as harness:
             options = replace(harness.options, port=taken.getsockname()[1])
             with pytest.raises(StartupError, match="port_unavailable"):
                 await start_server(sample, options)
             assert harness.collector.received == []
+            assert [t.name for t in threading.enumerate() if t not in before] == []
 
 
 async def test_an_outcome_that_comes_after_the_loop_is_ignored() -> None:
@@ -156,7 +181,7 @@ async def test_an_outcome_that_comes_after_the_loop_is_ignored() -> None:
     loop = asyncio.new_event_loop()
     loop.close()
     server._loop = loop
-    server._from_export_thread(ExportOutcome(confirmed=True, event_names=frozenset()))
+    server._from_export_thread(ExportOutcome(True, frozenset(), 0.0))
 
 
 async def test_leaves_the_signals_to_the_process() -> None:
@@ -223,8 +248,8 @@ async def test_a_signal_lets_the_running_call_finish() -> None:
         call = asyncio.create_task(post(f"http://127.0.0.1:{port}/mcp", json=CALL))
         assert child.stdout is not None
         async with asyncio.timeout(5):
-            while b"event=tool_called" not in await child.stdout.readline():
-                pass
+            while b"event=tool_called" not in (line := await child.stdout.readline()):
+                assert line, "the process ended before the call"
         child.send_signal(signal.SIGTERM)
         assert "hello" in (await call).text
         assert (await ended(child))[0] == 0

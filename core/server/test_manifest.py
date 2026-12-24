@@ -82,6 +82,7 @@ def test_the_sample_is_valid() -> None:
         (with_tool(input=Strict, example={"x": 1}), "tool_input_not_strict"),
         (with_tool(input=FreeDict, example={"item": {}}), "tool_input_not_strict"),
         (with_tool(example={"text": 1}), "tool_example_invalid"),
+        (with_tool(example={"text": "a", "times": "2"}), "tool_example_invalid"),
     ],
 )
 def test_refuses(connector: Connector, problem: str) -> None:
@@ -104,6 +105,14 @@ def test_a_tool_that_loosens_its_input_is_refused() -> None:
 
     tool: Tool[Any] = replace(cast(Any, echo), input=Loosened, example={})
     assert "tool_input_not_strict" in connector_problems(replace(sample, tools=(tool,)))
+
+
+def test_an_example_is_checked_as_json() -> None:
+    class DayInput(ToolInput):
+        day: datetime.date
+
+    tool: Tool[Any] = replace(cast(Any, echo), input=DayInput, example={"day": "2026-12-24"})
+    assert connector_problems(replace(sample, tools=(tool,))) == []
 
 
 def test_every_error_code_has_a_message() -> None:

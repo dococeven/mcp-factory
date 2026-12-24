@@ -1,5 +1,6 @@
 """What a connector declares, and the checks made on it before anything starts."""
 
+import json
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -20,9 +21,10 @@ _CONFIG_NAME = re.compile(r"[A-Z0-9_]+")
 
 
 class ToolInput(BaseModel):
-    """Base of every tool input: unknown fields and implicit conversions are refused (ADR-0018)."""
+    """Base of every tool input: unknown fields are refused. The core adds strict mode at each
+    validation (ADR-0018)."""
 
-    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class ErrorCode(StrEnum):
@@ -110,7 +112,7 @@ def _tool_problems(connector: Connector, tool: Tool[Any]) -> list[str]:
     }
     problems = [problem for problem, passed in checks.items() if not passed]
     try:
-        tool.input.model_validate(dict(tool.example))
+        tool.input.model_validate_json(json.dumps(tool.example), strict=True)
     except ValidationError:
         problems.append("tool_example_invalid")
     return problems

@@ -15,8 +15,8 @@ import uvicorn
 
 from core.config.load import LOOPBACK, ConfigError, CoreConfig, load_config
 from core.observability.events import EventLog, LibraryLogs, WriteLine, format_event
-from core.observability.exporter import ExportOutcome, Pipeline
-from core.observability.gate import STARTUP_EVENT, Clock, Gate
+from core.observability.exporter import Clock, ExportOutcome, Pipeline
+from core.observability.gate import STARTUP_EVENT, Gate
 from core.server.http import Application
 from core.server.manifest import Connector, connector_problems
 from core.server.tools import ToolRuntime, create_mcp_server
@@ -113,6 +113,9 @@ class RunningServer:
     """A started connector. Everything here runs on the event loop, except the exports themselves."""
 
     def __init__(self, connector: Connector, config: CoreConfig, options: StartOptions) -> None:
+        # First, because it is the step that may fail: nothing else has been started yet.
+        self._listener = _bind(config, config.port if options.port is None else options.port)
+        self.port: int = self._listener.getsockname()[1]
         self._connector = connector
         self._config = config
         self._loop = asyncio.get_running_loop()
@@ -126,6 +129,7 @@ class RunningServer:
             headers=config.otlp_headers,
             service_name=f"mcp-{connector.name}",
             on_outcome=self._from_export_thread,
+            now=options.now,
         )
         self._log = EventLog(
             pipeline=self._pipeline,
@@ -141,8 +145,6 @@ class RunningServer:
             gate=self._gate,
             log=self._log,
         )
-        self._listener = _bind(config, config.port if options.port is None else options.port)
-        self.port: int = self._listener.getsockname()[1]
         self._library_logs = LibraryLogs(self._log, LIBRARY_LOG_WINDOW_S)
         self._http = _HttpServer(
             uvicorn.Config(

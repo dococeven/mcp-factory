@@ -62,7 +62,9 @@ class Application:
         self._check_token = create_token_check(token)
         self._gate = gate
         self._refusals = Tally(log, "auth_rejected", REFUSAL_WINDOW_S)
-        host, origin = public.hostname or "", f"{public.scheme}://{public.hostname}"
+        name = public.hostname or ""
+        host = f"[{name}]" if ":" in name else name  # IPv6
+        origin = f"{public.scheme}://{host}"
         # Stateless: nothing is kept between two requests. The SDK repeats the host and origin checks.
         self._mcp: Asgi = mcp.streamable_http_app(
             streamable_http_path="/mcp",

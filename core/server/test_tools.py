@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import mcp_types as types
 import pytest
+from pydantic import ConfigDict, Field
 
 from core.observability.events import EventLog
 from core.observability.exporter import ExportOutcome
@@ -32,7 +33,7 @@ def runtime(*, is_open: bool = True) -> tuple[ToolRuntime, Recorder, ManualClock
     clock, recorder = ManualClock(), Recorder()
     gate = Gate(30, clock)
     if is_open:
-        gate.record(ExportOutcome(confirmed=True, event_names=frozenset({STARTUP_EVENT})))
+        gate.record(ExportOutcome(True, frozenset({STARTUP_EVENT}), clock()))
     config = {"SAMPLE_REGION": "eu"}
     return ToolRuntime(sample, config, gate, cast(EventLog, recorder), clock), recorder, clock
 
@@ -89,6 +90,18 @@ async def test_accepts_a_date_written_as_json_text() -> None:
 
     tool: Tool[Any] = replace(cast(Any, echo), input=DayInput, run=run)
     assert content(await call_tool(runtime()[0], tool, {"day": "2026-12-24"})) == 2026
+
+
+async def test_stays_strict_when_a_model_is_not() -> None:
+    class Lenient(ToolInput):
+        model_config = ConfigDict(strict=False)
+        count: int = Field(strict=False)
+
+    async def run(given: Lenient, _context: ToolContext) -> Json:
+        return given.count
+
+    tool: Tool[Any] = replace(cast(Any, echo), input=Lenient, run=run)
+    assert content(await call_tool(runtime()[0], tool, {"count": "2"}))["error"]["fields"] == ["count"]
 
 
 async def test_runs_nothing_when_the_gate_is_closed() -> None:

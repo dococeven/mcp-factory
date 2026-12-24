@@ -23,6 +23,9 @@ class Reply:
     truncated: bool = False
     # Reads the request and never answers.
     silent: bool = False
+    # Sends its body one byte at a time, for ever.
+    dripping: bool = False
+    chunked: bool = False
 
 
 def partial(rejected: int, message: str = "") -> Reply:
@@ -34,12 +37,14 @@ def partial(rejected: int, message: str = "") -> Reply:
 
 ACCEPTED = Reply()
 SILENT = Reply(silent=True)
+DRIPPING = Reply(dripping=True)
 
 # Replies that prove the acceptance of every record.
 VALID_REPLIES = {
     "empty": ACCEPTED,
     "zero_rejected": Reply(body=b"\x0a\x00"),
     "warning_only": partial(0, "deprecated field"),
+    "chunked": Reply(body=b"\x0a\x00", chunked=True),
     "content_type_with_parameter": Reply(content_type="Application/X-Protobuf; charset=utf-8"),
 }
 # Replies that prove nothing, or the contrary. The official exporter calls most of them a success.
@@ -115,9 +120,19 @@ class FakeCollector:
             reply = answer if isinstance(answer, Reply) else await answer
             if reply.silent:
                 await asyncio.Event().wait()
-            length = len(reply.body) + (10 if reply.truncated else 0)
-            lines = [f"HTTP/1.1 {reply.status} X", f"content-length: {length}", "connection: close"]
+            body = reply.body
+            if reply.chunked:
+                length = "transfer-encoding: chunked"
+                body = b"%x\r\n%b\r\n0\r\n\r\n" % (len(body), body)
+            else:
+                missing = 1_000_000 if reply.truncated or reply.dripping else 0
+                length = f"content-length: {len(body) + missing}"
+            lines = [f"HTTP/1.1 {reply.status} X", length, "connection: close"]
             if reply.content_type is not None:
                 lines.append(f"content-type: {reply.content_type}")
-            writer.write("\r\n".join([*lines, "", ""]).encode() + reply.body)
+            writer.write("\r\n".join([*lines, "", ""]).encode() + body)
+            while reply.dripping:
+                writer.write(b"\x0a")
+                await writer.drain()
+                await asyncio.sleep(0.05)
             await writer.drain()

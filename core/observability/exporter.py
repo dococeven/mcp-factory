@@ -5,11 +5,13 @@ therefore necessary, never sufficient: the reply itself is read, through the `se
 """
 
 import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Never
 
 import requests
+import urllib3
 from google.protobuf.message import DecodeError
 from google.protobuf.unknown_fields import UnknownFieldSet
 from opentelemetry.exporter.otlp.proto.http import Compression
@@ -21,7 +23,12 @@ from opentelemetry.sdk.resources import Resource
 
 EXPORT_TIMEOUT_S = 5.0
 MAX_QUEUE_SIZE = 2048
+MAX_REPLY_BYTES = 64 * 1024
 PROTOBUF = "application/x-protobuf"
+
+
+# Monotonic, in seconds: a change of the system time must not move the gate.
+type Clock = Callable[[], float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,16 +36,34 @@ class ExportOutcome:
     # True only when a valid reply proves that every record of the batch was accepted.
     confirmed: bool
     event_names: frozenset[str]
+    # When the export ended, not when its outcome is handled.
+    ended_at: float
 
 
-def is_full_acceptance(response: requests.Response) -> bool:
+def _read_body(response: requests.Response, deadline: float) -> bytes:
+    """The timeout of `requests` only limits the silence between two reads: a reply sent byte by byte would
+    hold the only export thread for as long as it lasts."""
+    body = b""
+    try:
+        while chunk := response.raw.read1(4096, decode_content=True):
+            body += chunk
+            if time.monotonic() > deadline or len(body) > MAX_REPLY_BYTES:
+                response.close()
+                raise requests.ReadTimeout("collector reply too slow or too long")
+    except urllib3.exceptions.HTTPError as error:
+        # The exporter handles the exceptions of `requests` only.
+        raise requests.ConnectionError("collector reply interrupted") from error
+    return body
+
+
+def is_full_acceptance(response: requests.Response, body: bytes) -> bool:
     """Whether this reply proves that every record was accepted. Anything unexpected is a no."""
     content_type = response.headers.get("content-type", "").partition(";")[0].strip().lower()
     if response.status_code != 200 or content_type != PROTOBUF:
         return False
     reply = ExportLogsServiceResponse()
     try:
-        reply.ParseFromString(response.content)
+        reply.ParseFromString(body)
     except DecodeError:
         return False
     # The parser keeps what it does not know instead of refusing it.
@@ -60,7 +85,10 @@ class ConfirmingExporter(LogRecordExporter):
         session: requests.Session,
         on_start: Callable[[int], None],
         on_outcome: Callable[[ExportOutcome], None],
+        now: Clock,
     ) -> None:
+        self._now = now
+        self._deadline = 0.0
         self._inner = inner
         self._on_start = on_start
         self._on_outcome = on_outcome
@@ -69,10 +97,11 @@ class ConfirmingExporter(LogRecordExporter):
 
     def _read_reply(self, response: requests.Response, *_: object, **__: object) -> None:
         self._accepted = False
-        self._accepted = is_full_acceptance(response)
+        self._accepted = is_full_acceptance(response, _read_body(response, self._deadline))
 
     def export(self, batch: Sequence[ReadableLogRecord]) -> LogRecordExportResult:
         self._accepted = False
+        self._deadline = time.monotonic() + EXPORT_TIMEOUT_S
         self._on_start(len(batch))
         result = LogRecordExportResult.FAILURE
         try:
@@ -80,7 +109,7 @@ class ConfirmingExporter(LogRecordExporter):
         finally:
             names = frozenset(record.log_record.event_name or "" for record in batch)
             confirmed = result is LogRecordExportResult.SUCCESS and self._accepted
-            self._on_outcome(ExportOutcome(confirmed=confirmed, event_names=names))
+            self._on_outcome(ExportOutcome(confirmed, names, self._now()))
         return result
 
     def force_flush(self, timeout_millis: int = 10_000) -> bool:
@@ -101,6 +130,7 @@ class Pipeline:
         headers: Mapping[str, str],
         service_name: str,
         on_outcome: Callable[[ExportOutcome], None],
+        now: Clock = time.monotonic,
     ) -> None:
         self._lock = threading.Lock()
         self._queued = 0
@@ -119,7 +149,7 @@ class Pipeline:
         )
         self.provider.add_log_record_processor(
             BatchLogRecordProcessor(
-                ConfirmingExporter(official, session, self._release, on_outcome),
+                ConfirmingExporter(official, session, self._release, on_outcome, now),
                 max_queue_size=MAX_QUEUE_SIZE,
                 max_export_batch_size=512,
                 schedule_delay_millis=1000,

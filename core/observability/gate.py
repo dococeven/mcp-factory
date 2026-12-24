@@ -1,11 +1,6 @@
 """Decides whether tools may run, from the confirmed exports only (ADR-0013)."""
 
-from collections.abc import Callable
-
-from core.observability.exporter import ExportOutcome
-
-# Monotonic, in seconds: a change of the system time must not move the gate.
-type Clock = Callable[[], float]
+from core.observability.exporter import Clock, ExportOutcome
 
 STARTUP_EVENT = "server_started"
 
@@ -29,7 +24,7 @@ class Gate:
     def record(self, outcome: ExportOutcome) -> None:
         if not outcome.confirmed:
             return
-        self._last_confirmed_at = self._now()
+        self._last_confirmed_at = outcome.ended_at
         if STARTUP_EVENT in outcome.event_names:
             self._startup_confirmed = True
 

@@ -50,6 +50,12 @@ async def test_checks_host_and_origin_before_the_token(changed: dict[str, str], 
         assert len(spy.calls) == (1 if status == 200 else 0)
 
 
+async def test_accepts_an_ipv6_public_address() -> None:
+    changed = {"host": "[::1]:443", "origin": "https://[::1]"}
+    async with started(sample, PUBLIC_BASE_URL="https://[::1]") as harness:
+        assert (await post(harness.url, json=CALL, with_headers=headers() | changed)).status_code == 200
+
+
 async def test_answers_a_refused_request_before_its_body_is_complete() -> None:
     async with started(sample) as harness:
         reader, writer = await asyncio.open_connection("127.0.0.1", harness.running.port)

@@ -91,7 +91,9 @@ The gate is open only when both conditions are true. It starts closed.
 
 An empty body with the right content type is accepted: it is the protobuf form of a full success. Anything else, including no reply seen, is not confirmed.
 
-The reply is read by a response hook on the `requests` session given to the exporter. The state is cleared before each export. The exporter keeps its own transport and retries.
+The reply is read by a response hook on the `requests` session given to the exporter. The state is cleared before each export. The exporter keeps its own transport and retries. The hook reads the body itself, with a total time limit of 5 seconds per export and a size limit of 64 KiB: the timeout of `requests` only limits the silence between two reads, so a reply sent byte by byte would hold the only export thread.
+
+Each result carries the time at which the export ended; the gate counts from that time, not from the moment the event loop handles it.
 
 - **Start-up**: listen with the gate closed, emit `server_started` once, wait for its confirmation. On failure or after `OBS_STARTUP_TIMEOUT_S`, exit with code 1, whatever other exports succeeded.
 - **Heartbeat**: `export_heartbeat` every third of the grace period, one at a time, with a bounded wait so that a lost heartbeat never prevents the next one.
@@ -224,11 +226,11 @@ Runtime, exact versions, latest on 2026-12-24:
 | `opentelemetry-api`, `opentelemetry-sdk` | 1.46.2 | log records and batching |
 | `opentelemetry-exporter-otlp-proto-http` | 1.46.2 | official exporter |
 | `opentelemetry-proto`, `protobuf` | 1.46.2, 7.37.1 | reading the collector's reply |
-| `requests` | 2.34.2 | the session given to the exporter |
+| `requests`, `urllib3` | 2.34.2, 2.8.1 | the session given to the exporter, and the time limit on the reply |
 | `pydantic` | 2.14.4 | tool inputs (P1) |
 | `uvicorn` | 0.58.0 | HTTP server (P3) |
 
-The last five entries of this list are already installed by the first three: declaring them adds no package. 43 packages at run time in all.
+The last four rows of this table are already installed by the first three: declaring them adds no package. 43 packages at run time in all.
 
 Development: `httpx2` 2.18.2 and `anyio` 4.16.0, both already installed by the SDK, for raw HTTP and `async` tests; `types-protobuf` 7.37.0.20261223, the only new package.
 
@@ -261,6 +263,7 @@ Not added: a web framework, a logging or configuration library, `pytest-asyncio`
 |---|---|
 | A future collector adds a field to its reply: the gate would close (rule 4 of 4.1) | Loud and safe; the collector is the owner's, and the fix is one upgrade |
 | The reply hook stops being called after an upgrade | No reply seen means not confirmed: the server refuses to start, and the tests fail first |
+| A collector that sends its reply *headers* byte by byte still holds the export thread | The gate closes and stays closed: safe, but a restart is needed. Limiting this too needs a custom transport, excluded by P4 |
 | `capture_signals` changes in uvicorn | Exact pin, and the shutdown tests |
 | The collector being down stops every tool | Intended by ADR-0013; the grace period absorbs short outages |
 | `mcp` 2.4.1 was published yesterday | Exact pin, lockfile with hashes, official publisher |

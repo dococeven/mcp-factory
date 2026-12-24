@@ -153,7 +153,11 @@ def _parse_headers(raw: str) -> dict[str, str] | None:
     for part in raw.split(","):
         name, _, encoded = part.partition("=")
         name, value = name.strip(), unquote(encoded.strip())
-        if not _HEADER_NAME.fullmatch(name) or not _PRINTABLE_OR_SPACE.fullmatch(value):
+        if (
+            not _HEADER_NAME.fullmatch(name)
+            or not _PRINTABLE_OR_SPACE.fullmatch(value)
+            or value != value.strip()
+        ):
             return None
         headers[name] = value
     return headers
