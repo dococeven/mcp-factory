@@ -42,16 +42,15 @@ fi
 
 # Drop HTML comments and fenced code blocks: markers inside them never count. The markers looked for
 # start at column 0, so a fence indented by four columns or more (code, or nested in a list) cannot
-# contain one and is ignored. Fails closed where Markdown is ambiguous: text may be dropped although
-# it is displayed, never the reverse.
-# - A fence closes on a bare fence of the same character, at least as long, indented no less than its
-#   opener; a less indented one may close it or open a new block after a list: the rest is dropped.
-# - A comment that neither starts at column 0 nor ends on its line may be inline code or belong to a
-#   list item: the rest is dropped.
-# - Raw HTML that displays text as code or hides it (pre, script, style, textarea): the rest is dropped.
-#   So is the rest after a fence or an unclosed comment glued to an HTML tag line.
-# - A marker line must be a list item or follow a blank line; otherwise it may sit in inline code
-#   that spans lines. Its value is removed: it still counts as a marker, and is malformed.
+# contain one and is ignored. Fails closed: where Markdown is ambiguous the whole text is refused
+# (nothing is printed), so that neither a hidden marker nor a second one goes unnoticed:
+# - a line inside a fenced block, less indented than its opener: it may end a list, and the block with
+#   it (otherwise a block closes on a bare fence of the same character, at least as long);
+# - a comment that neither starts at column 0 nor ends on its line: inline code, or a list item;
+# - raw HTML that displays text as code or hides it (pre, script, style, textarea);
+# - a fence or an unclosed comment glued to an HTML tag line.
+# A marker line must be a list item or follow a blank line; otherwise it may sit in inline code that
+# spans lines. Its value is removed: it still counts as a marker, and is malformed.
 strip_md() {
   awk '
     # Fence at 0-3 columns: sets fc (character), fn (length), fi (indent), rest. Tabs are 4+ columns.
@@ -68,10 +67,9 @@ strip_md() {
     dropped { next }
     { line = $0; sub(/\r$/, "", line); glued = prev; prev = (line !~ /^[ \t]*$/) }
     infence {
-      if (fence(line)) {
-        if (fi < oind) dropped = 1
-        else if (fc == ochar && fn >= olen && rest ~ /^[ \t]*$/) infence = 0
-      }
+      match(line, /^ */)
+      if (prev && RLENGTH < oind && line !~ /^\t/) dropped = 1
+      else if (fence(line) && fc == ochar && fn >= olen && rest ~ /^[ \t]*$/) infence = 0
       next
     }
     !incomment { if (line ~ /^ ? ? ?<\/?[A-Za-z]/) html = 1; else if (!prev) html = 0 }
@@ -92,7 +90,11 @@ strip_md() {
       }
       if (tolower(out) ~ /<(pre|script|style|textarea)/) { dropped = 1; next }
       if (glued && match(out, /^(\*\*)?(Verdict|Committee session)(\*\*)?:/)) out = substr(out, 1, RLENGTH)
-      print out
+      text = text out "\n"
+    }
+    END {
+      if (dropped) print "::warning::ambiguous Markdown, text refused: see Guardrails in GITHUB_SETUP.md" > "/dev/stderr"
+      else printf "%s", text
     }'
 }
 

@@ -223,6 +223,22 @@ class GuardrailsTest(unittest.TestCase):
         body = f"{session(head)}\n\n{block}{session(head, '5e6f7a8b')}"
         self.assertResult(self.repo.run(head, body=body), "fail", "G5")
 
+    def test_ambiguous_text_never_hides_a_second_marker(self) -> None:
+        head = self.sensitive_head()
+        for text in (
+            "The `<!--` marker",
+            "<pre>\n</pre>",
+            "<div>\n```\n```\n</div>",
+            "- a\n  ```\n```\n```",
+            "- a\n  ```\n  unclosed",
+        ):
+            with self.subTest(text=text):
+                body = f"{session(head)}\n\n{text}\n\n{session(head, '5e6f7a8b')}"
+                self.assertResult(self.repo.run(head, body=body), "fail", "G5")
+                rejected = f"{PASSED}\n\n{text}\n\n{PASSED.replace('PASSED', 'REJECTED')}"
+                changed = self.repo.commit("c", {DOSSIER: dossier(rejected)})
+                self.assertResult(self.repo.run(changed, body=session(changed)), "fail", "G3")
+
     def test_backticks_or_indented_fences_never_reveal_a_hidden_marker(self) -> None:
         for prefix in ("Literal \\` <!--", "Lone ` <!--", "The `<!--` marker"):
             with self.subTest(prefix=prefix):
