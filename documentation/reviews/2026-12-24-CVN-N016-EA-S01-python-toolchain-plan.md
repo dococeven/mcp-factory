@@ -36,6 +36,7 @@ Checked on 2026-12-24: versions on PyPI, Python support dates on endoflife.date.
 | F5 | import-linter and an import made through `importlib` | **not detected**; closed by a Ruff ban on `importlib` |
 | F6 | import-linter and a connector folder without `__init__.py` | **not detected**; closed by Ruff rule `INP001` |
 | F7 | `pytest` when no test is selected | exit code 5, a failure |
+| F8 | Ruff `S110` on `except ValueError: pass` | **not detected** by default (found during implementation); closed by `check-typed-exception` |
 
 **Not verified yet**: the toolchain on Linux (the CI run of the PR proves it), the devcontainer.
 

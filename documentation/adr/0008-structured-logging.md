@@ -12,7 +12,7 @@ Logs are the only way to understand what a connector did in production, and they
 
 ## Decision
 
-All logging goes through one `logEvent(name, fields)` helper. It emits each event as an OpenTelemetry log record exported over OTLP (ADR-0013) and mirrors it on stdout as one line in the form `event=<name> key=value ...`. `console.*` is not used in `core/` or `connectors/`. Outcome and error code are separate fields. Secrets and library content are never logged.
+All logging goes through one `log_event(name, fields)` helper. It emits each event as an OpenTelemetry log record exported over OTLP (ADR-0013) and mirrors it on stdout as one line in the form `event=<name> key=value ...`. `print` is not used in `core/` or `connectors/`. Outcome and error code are separate fields. Secrets and library content are never logged.
 
 ## Invariants
 
