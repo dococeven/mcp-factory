@@ -2,10 +2,13 @@
 
 One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next zero-padded number (current max: 0017 → next 0018), add a row here in the same PR. Reserved by a pending pull request, do not reuse: 0016 (documentation site).
 
+Number 0000 is the owner's founding rule on the language and is the only exception to the numbering.
+
 Never renumber an existing ADR: code, tests and review instructions cite them by number. A decision that changes is recorded as a new ADR that supersedes the old one.
 
 | # | Title | Status | File |
 |---|---|---|---|
+| 0000 | All code is written in Python | active | [`0000-python-only.md`](0000-python-only.md) |
 | 0001 | ADRs are per-file, numbered, and written in English | active | [`0001-adrs-per-file-in-english.md`](0001-adrs-per-file-in-english.md) |
 | 0002 | Connectors are remote MCP servers over the vendor's official API only | active | [`0002-remote-servers-official-vendor-api-only.md`](0002-remote-servers-official-vendor-api-only.md) |
 | 0003 | Self-hosted containers behind an outbound tunnel | superseded by 0015 | [`0003-self-hosted-behind-outbound-tunnel.md`](0003-self-hosted-behind-outbound-tunnel.md) |
