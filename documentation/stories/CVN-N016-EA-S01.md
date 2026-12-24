@@ -1,6 +1,6 @@
 # Repository bootstrap: workspace, toolchain, CI green on an empty project
 
-**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: Developed (reopened on 2026-12-24, ADR-0000) · **Size**: `M`
+**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: Closed (reopened on 2026-12-24, ADR-0000) · **Size**: `M`
 
 ## 1. User story
 
