@@ -1,6 +1,6 @@
 # Repository bootstrap: workspace, toolchain, CI green on an empty project
 
-**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: Developed · **Size**: `M`
+**story_id**: `CVN-N016-EA-S01` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#277` · **Issue**: #3 · **State**: Closed · **Size**: `M`
 
 ## 1. User story
 
@@ -34,3 +34,5 @@ Dev dependencies only, each justified in the PR's `## Dependencies` section (ADR
 PR #20. Plan: `documentation/reviews/2026-12-23-CVN-N016-EA-S01-repository-bootstrap-plan.md` (PASSED, session `66f4efb3`).
 
 ## 7. Closure
+
+PR #20 squash-merged as `175f223`. Validation of the criteria: closing comment of issue #3.

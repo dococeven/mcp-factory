@@ -1,6 +1,6 @@
 # GitHub settings, CodeRabbit, governance wiring, observability probe passing
 
-**story_id**: `CVN-N016-EA-S02` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#278` · **Issue**: #4 · **State**: Developed · **Size**: `S`
+**story_id**: `CVN-N016-EA-S02` · **epic_id**: `CVN-N016-EA` · **wp**: `wp#278` · **Issue**: #4 · **State**: Closed · **Size**: `S`
 
 ## 1. User story
 
@@ -26,4 +26,8 @@ Second Story of the Epic (`documentation/epics/zotero-epic-seed.md`, Story 2). A
 
 ## 6. PRs
 
+PR #25. Plan: `documentation/reviews/2026-12-23-CVN-N016-EA-S02-github-settings-guardrails-plan.md` (PASSED, session `ea22fbe1`).
+
 ## 7. Closure
+
+PR #25 squash-merged as `a370000`. Validation of the criteria: closing comment of issue #4.
