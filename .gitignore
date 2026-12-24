@@ -7,9 +7,14 @@
 secrets/
 serve.json
 
-# Node
-node_modules/
-dist/
+# Python
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
 coverage/
 *.log
 
@@ -23,6 +28,3 @@ coverage/
 .governance.mk
 .governance.mk.*
 .forbidden-strings
-
-# Python bytecode of scripts/
-__pycache__/

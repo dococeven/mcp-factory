@@ -39,8 +39,8 @@ The core is extracted while building the first connector, not designed in the ab
 - Image registry, and whether the image is built on the owner's machine or by his private pipeline.
 - Public host name scheme: one host per connector or one host with one path per connector.
 - Whether the cluster's network plugin enforces NetworkPolicy and supports host-name egress filtering (to verify in the feasibility Story).
-- TypeScript workspace tooling (decided in the bootstrap Story, with exact versions).
+- Python workspace tooling (decided in the bootstrap Story, with exact versions).
 
 ## References
 
-- MCP specification and TypeScript SDK; Claude custom connector documentation: links and versions are recorded in the bootstrap Story's plan dossier.
+- MCP specification and Python SDK; Claude custom connector documentation: links are in the references of `documentation/connectors/zotero/design.md`; the runtime versions are chosen and recorded by the Story that installs them.

@@ -30,7 +30,7 @@ Each connector is deployed on the owner's Kubernetes cluster as its own Deployme
 - **Invariant 7**: The image is built from a tagged commit by the owner's private pipeline or machine and referenced by digest. No workflow in this repository builds or pushes an image (ADR-0006).
 - **Invariant 8**: Only the MCP endpoint and the metadata the protocol requires are routed from the internet; the health endpoint is reachable only inside the cluster.
 - **Invariant 9**: One connector, one Deployment, one Secret, one public path, one service name `mcp-<connector>` (ADR-0014).
-- **Invariant 10**: `connectors/*/src/tools/` and `connectors/*/src/client/` do not import the HTTP framework, so a connector can move to another host.
+- **Invariant 10**: `connectors/*/tools/` and `connectors/*/client/` do not import the HTTP framework, so a connector can move to another host.
 - **Invariant 11**: `deploy/` carries the isolation controls of this ADR and is a sensitive path: a PR that changes it needs a plan dossier with a `PASSED` verdict (ADR-0010, invariant 3) and a committee `pr_review` session (ADR-0012, invariant 3), checked by guardrails G3 and G5.
 
 ## Alternatives rejected

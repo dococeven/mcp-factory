@@ -47,7 +47,7 @@ The server implements authentication as a small pluggable layer with two modes, 
 
 Notes for `oauth` mode:
 
-- The current MCP TypeScript SDK treats its built-in authorization-server helpers as legacy and recommends a dedicated identity provider. **Verified.** Do not build an authorization server in this project.
+- The current MCP TypeScript SDK treats its built-in authorization-server helpers as legacy and recommends a dedicated identity provider. **Verified for the TypeScript SDK; to be checked again for the Python SDK in `CVN-N016-EA-S03`.** Do not build an authorization server in this project.
 - The "use your own OAuth client" option means the identity provider does not need to support dynamic registration: a pre-registered public client with PKCE is enough. Read Claude's "Authentication for connectors" page for the exact redirect URI and requirements before choosing a provider.
 - Which identity provider to use is an open decision (section 9).
 
@@ -149,6 +149,7 @@ Behaviour common to all tools:
 - Claude, add a custom connector: https://claude.com/docs/connectors/custom/add-unlisted
 - Claude, build an MCP server: https://claude.com/docs/connectors/building/index.md
 - Claude, authentication for connectors: https://claude.com/docs/connectors/building/authentication.md
-- MCP TypeScript SDK, authorization: https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization
+- MCP Python SDK: https://py.sdk.modelcontextprotocol.io/
+- MCP TypeScript SDK, authorization (source of the statement above on authorization servers, to be checked again for Python): https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization
 - Tailscale Funnel: https://tailscale.com/docs/features/tailscale-funnel
 - Tailscale Docker parameters: https://tailscale.com/docs/features/containers/docker/docker-params

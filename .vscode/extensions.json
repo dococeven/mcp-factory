@@ -1,8 +1,9 @@
 {
   "recommendations": [
     "anthropic.claude-code",
-    "oxc.oxc-vscode",
-    "esbenp.prettier-vscode",
+    "charliermarsh.ruff",
+    "ms-python.python",
+    "ms-python.mypy-type-checker",
     "editorconfig.editorconfig"
   ]
 }
