@@ -1,6 +1,6 @@
 # Architecture Decision Records — Index
 
-One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next zero-padded number (current max: 0017 → next 0018), add a row here in the same PR. Reserved by a pending pull request, do not reuse: 0016 (documentation site).
+One file per ADR. New ADRs: copy `documentation/templates/TEMPLATE_adr.md`, take the next zero-padded number (current max: 0018 → next 0019), add a row here in the same PR. Reserved by a pending pull request, do not reuse: 0016 (documentation site).
 
 Number 0000 is the owner's founding rule on the language and is the only exception to the numbering.
 
@@ -25,3 +25,4 @@ Never renumber an existing ADR: code, tests and review instructions cite them by
 | 0014 | A factory: one shared core, one package and one container per connector | active | [`0014-factory-core-and-connectors.md`](0014-factory-core-and-connectors.md) |
 | 0015 | Connectors run on the owner's Kubernetes cluster, in an isolated namespace | active | [`0015-cluster-deployment-isolated-namespace.md`](0015-cluster-deployment-isolated-namespace.md) |
 | 0017 | Which MCP servers steer the owner's agentic projects, and where each one comes from | draft | [`0017-steering-mcp-sourcing-policy.md`](0017-steering-mcp-sourcing-policy.md) |
+| 0018 | Tool inputs use Pydantic; libraries brought by the official SDKs are declared | active | [`0018-pydantic-for-tool-inputs.md`](0018-pydantic-for-tool-inputs.md) |

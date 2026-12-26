@@ -19,7 +19,7 @@ reviews:
     - path: "**"
       instructions: |
         ADR-0011: this is a public repository. Flag any URL or host name that is not a public vendor
-        documentation site, api.zotero.org or a reserved example domain; flag any link to a project
+        documentation site, api.zotero.org, a loopback address or a reserved example domain; flag any link to a project
         tracker. Only identifiers are allowed (Story id CVN-N..., wp#<n>, meeting#<n>, session id).
     - path: "**/*.{ts,tsx,js,mjs,cjs}"
       instructions: |
