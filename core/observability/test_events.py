@@ -4,6 +4,7 @@ import threading
 import warnings
 
 import pytest
+import requests
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 
 from core.observability.events import EventLog, LibraryLogs, Tally, format_event, redact
@@ -106,6 +107,33 @@ async def test_library_logs_keep_the_name_and_the_level_only() -> None:
     assert collector.names() == ["library_log"]
     assert b"opentelemetry.x" not in collector.received[0].raw
     assert logging.getLogger().handlers == before
+
+
+async def test_what_any_library_logs_during_an_export_is_not_exported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def warn(_response: requests.Response, _body: bytes) -> bool:
+        logging.getLogger("urllib3.connectionpool").warning("retrying")
+        return True
+
+    monkeypatch.setattr("core.observability.exporter.is_full_acceptance", warn)
+    lines: list[str] = []
+    async with FakeCollector() as collector:
+        log, pipeline = event_log(collector.url, lines)
+        library_logs = LibraryLogs(log, 60)
+        try:
+            log("first")
+            await asyncio.to_thread(pipeline.provider.force_flush)
+            # The same library, outside an export: exported as usual.
+            logging.getLogger("urllib3.connectionpool").error("elsewhere")
+            await asyncio.sleep(0)
+            library_logs.report()
+        finally:
+            library_logs.restore()
+        await asyncio.to_thread(pipeline.provider.shutdown)
+    assert "event=library_log build=abc level=warning logger=urllib3.connectionpool count=1" in lines
+    assert collector.names() == ["first", "library_log"]
+    assert b"warning" not in collector.received[1].raw
 
 
 def test_a_library_may_log_after_the_loop_is_closed() -> None:

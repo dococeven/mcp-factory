@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping, Sequence
 
 from opentelemetry.logs import SeverityNumber
 
-from core.observability.exporter import Pipeline
+from core.observability.exporter import EXPORTING, Pipeline
 
 type FieldValue = str | int | float | bool
 type Fields = Mapping[str, FieldValue]
@@ -132,7 +132,9 @@ class LibraryLogs(logging.Handler):
         root.setLevel(logging.WARNING)
 
     def emit(self, record: logging.LogRecord) -> None:
-        tally = self._stdout_only if record.name.startswith("opentelemetry") else self._exported
+        # The HTTP libraries below the exporter log under their own names, in the thread of the export.
+        about_export = EXPORTING.get() or record.name.startswith("opentelemetry")
+        tally = self._stdout_only if about_export else self._exported
         # Libraries log from any thread. Once the loop is closed, there is nothing left to report to.
         with contextlib.suppress(RuntimeError):
             self._loop.call_soon_threadsafe(self._add, tally, record.name, record.levelname.lower())

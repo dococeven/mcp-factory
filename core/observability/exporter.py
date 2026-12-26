@@ -7,6 +7,7 @@ therefore necessary, never sufficient: the reply itself is read, through the `se
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Never
 
@@ -25,6 +26,8 @@ EXPORT_TIMEOUT_S = 5.0
 MAX_QUEUE_SIZE = 2048
 MAX_REPLY_BYTES = 64 * 1024
 PROTOBUF = "application/x-protobuf"
+# True in the thread that runs an export, for as long as it lasts.
+EXPORTING: ContextVar[bool] = ContextVar("exporting", default=False)
 
 
 # Monotonic, in seconds: a change of the system time must not move the gate.
@@ -104,9 +107,11 @@ class ConfirmingExporter(LogRecordExporter):
         self._deadline = time.monotonic() + EXPORT_TIMEOUT_S
         self._on_start(len(batch))
         result = LogRecordExportResult.FAILURE
+        exporting = EXPORTING.set(True)
         try:
             result = self._inner.export(batch)
         finally:
+            EXPORTING.reset(exporting)
             names = frozenset(record.log_record.event_name or "" for record in batch)
             confirmed = result is LogRecordExportResult.SUCCESS and self._accepted
             self._on_outcome(ExportOutcome(confirmed, names, self._now()))

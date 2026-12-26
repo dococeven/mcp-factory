@@ -17,7 +17,7 @@ Applies ADR-0013: OpenTelemetry → collector → Loki → Grafana, and no run w
 | `zotero_backoff` | the Zotero API asked to slow down | `delay_s` |
 | `export_degraded` / `export_recovered` | no confirmed export for longer than the grace period, and back | `since_s` |
 | `export_records_dropped` | records refused because the export queue was full | `count` |
-| `library_log` | a library logged a warning or an error: one event per logger and level, per 10 seconds; its text is never kept. Those of the OpenTelemetry packages go to stdout only | `logger`, `level`, `count` |
+| `library_log` | a library logged a warning or an error: one event per logger and level, per 10 seconds; its text is never kept. Those of the OpenTelemetry packages, and those of any library during an export, go to stdout only | `logger`, `level`, `count` |
 | `config_invalid`, `server_start_refused` | the process does not start; stdout only | `variable`, `reason` |
 | `skill_invoked` / `skill_completed` | governance skills | `skill`, `outcome`, `duration_s` |
 
