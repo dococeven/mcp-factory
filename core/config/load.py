@@ -225,6 +225,9 @@ def _read_connector_keys(reader: _Reader, keys: Sequence[ConfigKey]) -> tuple[di
             secrets.append(value)
             if len(value) < MIN_SECRET_LENGTH:
                 reader.fail(key.name, f"shorter_than_{MIN_SECRET_LENGTH}_characters")
+            elif value.strip() != value:
+                # Redaction looks for the exact value: it would miss the real secret inside this one.
+                reader.fail(key.name, "surrounding_whitespace")
     return values, secrets
 
 

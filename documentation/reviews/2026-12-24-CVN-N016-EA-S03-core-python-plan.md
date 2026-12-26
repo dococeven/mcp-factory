@@ -1,6 +1,6 @@
 # Plan — CVN-N016-EA-S03 — Core part 1 in Python: configuration, observability gate, authentication, MCP endpoint, dummy connector, contract tests
 
-**Story**: `CVN-N016-EA-S03` · **wp**: `wp#279` · **Issue**: #5 · **Date**: 2026-12-24 · **Revision**: 1
+**Story**: `CVN-N016-EA-S03` · **wp**: `wp#279` · **Issue**: #5 · **Date**: 2026-12-24 · **Revision**: 2 (2026-12-26: eight clarifications asked by the plan review, in 3, 4.1, 4.3, 4.4, 4.5 and 4.6)
 
 **Why this Story is reopened**: the first version was written in TypeScript (PR #26, closed without merging). ADR-0000 requires Python. The behaviour accepted in the plan review `3ad36d41` is kept. The findings of the PR review `b18c1b70` (B1, M1, M2, M3) are part of this plan from the start: see section 4.
 
@@ -53,7 +53,7 @@ Checked on 2026-12-24. "Measured" means run on Python 3.14.11 with the versions 
 | M3 | The batch processor sends **one batch at a time, from one worker thread**, retries included | The last reply seen belongs to the export in progress; no correlation mechanism is needed |
 | M4 | The owner's real collector answers an accepted request with 200, `application/x-protobuf` and the body `0A 00`. Tested with a request that contains no record | This reply is accepted by 4.1 |
 | M5 | An unknown field is ignored by the protobuf parser: the body `08 01` parses as a full success | Unknown fields are refused |
-| M6 | 5,000 records emitted at once: 2,560 delivered, the rest dropped | `core` counts the records in flight and refuses above the limit, with an event |
+| M6 | 5,000 records emitted at once: 2,560 delivered, the rest dropped | `core` counts the queued records and refuses above the limit (4.6) |
 | M7 | Failure is reported in about 1 s when the collector is down, on 503 and when it hangs, with a timeout of 1 s | Exporter timeout set to 5 s |
 | M8 | An SDK handler that raises: the client gets "Internal server error", but the **exception text goes to the Python log** | The wrapper catches everything; `core` takes over Python logging (4.6) |
 | M9 | The low-level server does not check arguments nor tool names: unknown fields and an unknown tool both reach the handler | `core` does both |
@@ -61,13 +61,14 @@ Checked on 2026-12-24. "Measured" means run on Python 3.14.11 with the versions 
 | M11 | In strict mode, dates and enumerations sent as JSON text are refused by `model_validate` and accepted by `model_validate_json`; `"1"` for an integer is refused by both | Inputs are validated as JSON |
 | M12 | uvicorn catches `SIGTERM` and raises it again once stopped: without a handler of our own, the process died before its shutdown ended | `core` handles the signals (4.7) |
 | M13 | After `SIGTERM`, a running call is finished and answered | Used as is |
-| M14 | Both protocol generations work with the official client. GET and DELETE give 405, a body over the limit 413, a bad `Origin` 403, a bad `Host` 421 | Used as is |
+| M14 | Both protocol generations work with the official client. GET and DELETE give 405, a body over the limit 413, a bad `Origin` 403, a bad `Host` 421 | Used as is; our layer answers first, with 403 for both headers (4.4) |
 | M15 | The exporter's HTTP library reads proxy variables and `.netrc`, which may replace the authorization header | Turned off (`trust_env = False`) |
 | M16 | All packages install from wheels on Python 3.14.11; `uv audit` reports nothing on 62 packages | |
+| M17 | `requests` calls the response hook **before** it reads the body, even without `stream=True`. With a body sent over 2 s, the hook ran at 0.00 s, body unread, and the call returned at 1.83 s | The hook can limit the read (4.1); streaming need not be forced |
 
 ### Not verified
 
-- Whether Claude sends an `Origin` header, and which protocol revision it uses: observed in S04 with the real client.
+- Whether Claude sends an `Origin` header, and which protocol revision it uses: observed in S04 with the real client. Both cases are served (4.4).
 - What the Python SDK recommends for authorization servers. The Zotero design cites the TypeScript SDK; the statement is checked again and corrected in this Story.
 
 ## 4. Approach
@@ -86,12 +87,17 @@ The gate is open only when both conditions are true. It starts closed.
 1. the exporter returns success;
 2. a reply was seen, and the last one has status 200 exactly;
 3. its content type is `application/x-protobuf`;
-4. its body parses as `ExportLogsServiceResponse`, with no unknown field;
+4. its body parses as `ExportLogsServiceResponse`, with no unknown field. They are counted with protobuf's public `UnknownFieldSet`, on the message and on its `partial_success`; it works with the C engine (upb), and `0A 00` gives zero. Nothing is serialised again or compared by size;
 5. `rejected_log_records` is 0. A warning text with zero rejected records is accepted.
 
 An empty body with the right content type is accepted: it is the protobuf form of a full success. Anything else, including no reply seen, is not confirmed.
 
-The reply is read by a response hook on the `requests` session given to the exporter. The state is cleared before each export. The exporter keeps its own transport and retries. The hook reads the body itself, with a total time limit of 5 seconds per export and a size limit of 64 KiB: the timeout of `requests` only limits the silence between two reads, so a reply sent byte by byte would hold the only export thread.
+Two parts of `core/observability/exporter.py` share the work:
+
+- **A wrapper around the official exporter**, given to the batch processor in its place. Its `export(batch)` covers one complete export, retries included. Before calling the official exporter, it clears the state and sets the time limit. It also receives the records as Python objects, so it knows the event names of the batch: this is how the batch that contains `server_started` is recognised, and an export of `auth_rejected` or `library_log` alone cannot open the gate.
+- **A response hook** on the `requests` session given to the exporter (P4). It sees each HTTP attempt and keeps the proof of the last one only. It never needs to know which records were sent.
+
+The exporter keeps its own transport and retries. `requests` calls the hook before it reads the body (M17). The hook reads the body itself, with a total time limit of 5 seconds per export and a size limit of 64 KiB: the timeout of `requests` only limits the silence between two reads, so a reply sent byte by byte would hold the only export thread.
 
 Each result carries the time at which the export ended; the gate counts from that time, not from the moment the event loop handles it.
 
@@ -145,6 +151,7 @@ Each module has its test file next to it. `core/test_smoke.py` is removed.
 
 - **Any other `OTEL_*` variable is refused.** Some would silently change the export: `OTEL_SDK_DISABLED` turns it off, others redirect or compress it.
 - **A secret shorter than 8 characters is refused** (M3 of `b18c1b70`). Below that, redacting its value would damage ordinary text, and not redacting it would leak it. The rule covers connector secrets and collector header values.
+- **End of line in a secret file**: one final `\n` or `\r\n` is removed when the file is read, before the length checks and before the value is kept for redaction. What remains is never trimmed silently: any other space or line break at the start or end of a secret stops the process, whether it comes from a file or a variable. The access token accepts no space at all. For the collector headers, the spaces around each `name=value` pair are separators, as in the OpenTelemetry format; a space inside the encoded value is refused at either end.
 - All problems are reported together, by variable name and never with a value; exit code 1. Pydantic is not used here (M10).
 - A connector receives only the keys it declares.
 
@@ -152,7 +159,7 @@ Each module has its test file next to it. `core/test_smoke.py` is removed.
 
 Order for `/mcp`; each step ends the request on failure:
 
-1. `Host` and `Origin` against `PUBLIC_BASE_URL`: 403. The SDK's own check stays active behind, with the same values.
+1. `Host` and `Origin` against `PUBLIC_BASE_URL`. An invalid or missing `Host` gives 403. **A missing `Origin` is accepted**: only browsers send it, and the token is still required. An `Origin` that is present and invalid, `null` included, gives 403. The SDK's own check stays active behind, with the same values; its 421 for a bad `Host` (M14) is therefore never seen by a client.
 2. Bearer token: SHA-256 of both values, then `hmac.compare_digest`. Failure: 401, `WWW-Authenticate: Bearer`, empty body. The request body is not read before this step.
 3. Gate: 503.
 4. SDK application, stateless, JSON replies, body limit of 1 MiB.
@@ -161,7 +168,18 @@ Any other path gives 404. The refusals of steps 1 and 2 are reported as one `aut
 
 ### 4.5 Tool calls
 
-The wrapper emits `tool_called`, validates the input, **checks the gate again**, runs the tool, and emits `tool_completed` with `duration_ms`, `outcome` and `code`. Nothing asynchronous happens between the second check and the connector's code.
+Order of a call:
+
+1. The tool is looked up by name. Unknown: `core` answers `unknown_tool`, the wrapper is not entered and no event is emitted.
+2. `tool_called` is emitted.
+3. The input is validated.
+4. **The gate is checked again.**
+5. The tool runs.
+6. `tool_completed` is emitted, with `duration_ms`, `outcome` and `code`, whatever the result of steps 3 to 5.
+
+Tools are coroutines, run on the main event loop, never in a thread pool. Nothing asynchronous happens between step 4 and the first line of the connector's code.
+
+**Validation as JSON** (M11): the SDK gives the arguments as a Python dictionary, already decoded. `core` writes it back to JSON with `json.dumps` and calls `model_validate_json(..., strict=True)`. Dates and enumerations sent as text are accepted, and every other conversion stays refused. The body limit of 1 MiB bounds the cost.
 
 **Error texts come from `core` only** (M1 of `b18c1b70`). A tool raises `ToolError(code)`, where `code` belongs to a closed list; `core` owns the sentence sent to the client. A connector has no way to send its own text. This Story needs four codes: `invalid_input`, `observability_unavailable`, `unknown_tool` and `internal`; S05 adds those of the upstream errors. Any other exception gives `internal`. Messages, arguments, results and exceptions are never logged.
 
@@ -171,6 +189,7 @@ Checks at load, which stop the process: name starting with `<connector>_`, made 
 
 - Attribute names containing `password`, `secret`, `token`, `key` or `credential` are redacted (ADR-0013, invariant 7), and so is any value that contains a loaded secret.
 - Python's own logging is routed to `core`: a record of level warning or above from a library becomes the event `library_log` with its logger name and level, **never its text**, aggregated like `auth_rejected`. Records of the OpenTelemetry packages go to stdout only, because exporting them would feed the failure they describe. uvicorn's access log is off.
+- **Full queue** (M6): the limit is 2,048 records waiting for export, the size of the processor's queue. `core` counts them before handing them over, and the count goes down when their export starts. Above the limit, an event is written on stdout only and counted as lost. `export_records_dropped`, with the count, is sent once, when there is room again: it never feeds a full queue. `/mcp` is not refused for this reason: a queue that stays full means that exports fail, and the gate then closes at the end of the grace period.
 - The event table of `observability/README.md` is updated; `zotero_key_read_only` becomes `upstream_access`, since its old name would be redacted.
 
 ### 4.7 Shutdown

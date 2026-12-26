@@ -90,6 +90,8 @@ def test_reports_every_problem_at_once_without_any_value() -> None:
         ("BUILD_SHA", "abc", "not_40_hexadecimal_characters"),
         ("PORT", "0", "not_between_1_and_65535"),
         ("SAMPLE_API_KEY", "seven77", "shorter_than_8_characters"),
+        ("SAMPLE_API_KEY", " long-enough", "surrounding_whitespace"),
+        ("SAMPLE_API_KEY", "long-enough\n", "surrounding_whitespace"),
     ],
 )
 def test_refuses(variable: str, value: str, reason: str) -> None:
@@ -105,6 +107,15 @@ def test_reads_a_secret_from_a_file_without_its_final_newline(tmp_path: Path) ->
     file.write_bytes(b"secret-from-file\r\n")
     config = load(SAMPLE_API_KEY="", SAMPLE_API_KEY_FILE=str(file))
     assert config.connector["SAMPLE_API_KEY"] == "secret-from-file"  # pragma: allowlist secret
+
+
+def test_removes_only_one_final_newline_from_a_file(tmp_path: Path) -> None:
+    file = tmp_path / "secret"
+    file.write_bytes(b"x" * 32 + b"\n\n")
+    assert problems(AUTH_TOKEN="", AUTH_TOKEN_FILE=str(file)) == {("AUTH_TOKEN", "not_printable_ascii")}
+    assert problems(SAMPLE_API_KEY="", SAMPLE_API_KEY_FILE=str(file)) == {
+        ("SAMPLE_API_KEY", "surrounding_whitespace")
+    }
 
 
 def test_refuses_a_secret_given_twice_or_an_unusable_file(tmp_path: Path) -> None:
